@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — préférences générales modales
+
+- L'engrenage ouvre un dialogue interne centré et fixe, au-dessus de la vue courante, avec arrière-plan assombri et bloqué.
+- Préférences, appliquer/annuler/défaut/enregistrer et accès au panneau Moteur conservés ; fermeture par bouton, Échap ou clic extérieur.
+- Deux tests d'interaction ajoutés et trois captures de la modale (clair/sombre/compact), 16 captures au total.
+
 ## Non publié — atelier permanent et panneaux ancrables
 
 - Explorateur à gauche ; hiérarchie/calques, propriétés/moteur et console/debug/performances/stress groupés autour de la scène.

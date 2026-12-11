@@ -65,7 +65,7 @@ impl eframe::App for Shell {
     }
 }
 
-const CAPTURES: [(Page, Option<Example>, &str); 15] = [
+const CAPTURES: [(Page, Option<Example>, &str); 16] = [
     (Page::Editor, None, "editor"),
     (Page::Examples, Some(Example::Geometry), "geometry"),
     (Page::Examples, Some(Example::Lighting), "lighting"),
@@ -81,6 +81,7 @@ const CAPTURES: [(Page, Option<Example>, &str); 15] = [
     (Page::Editor, None, "redocked-top"),
     (Page::Editor, None, "editor-compact"),
     (Page::Editor, None, "editor-compact-properties"),
+    (Page::Settings, None, "settings-compact"),
 ];
 
 pub struct Smoke {
@@ -113,6 +114,13 @@ impl Smoke {
         {
             let (_, _, name) = CAPTURES[self.stage];
             check_capture(&image, name);
+            if name.starts_with("settings") {
+                assert_settings_geometry(
+                    shell.settings_rect.expect("visible preferences modal"),
+                    ctx.content_rect(),
+                );
+                assert_eq!(shell.state.page, Page::Editor);
+            }
             if name == "editor" {
                 check_editor_depth(
                     &image,
@@ -131,6 +139,7 @@ impl Smoke {
             return;
         }
         if self.frames == 0 {
+            shell.settings_open = false;
             let (page, example, name) = CAPTURES[self.stage];
             if let Some(example) = example {
                 shell.state.select_example(example);
@@ -181,6 +190,21 @@ impl Smoke {
         }
         ctx.request_repaint();
     }
+}
+
+fn assert_settings_geometry(rect: egui::Rect, screen: egui::Rect) {
+    assert!(
+        screen.expand(1.0).contains_rect(rect),
+        "Preferences outside screen: {rect:?} / {screen:?}"
+    );
+    assert!(
+        (rect.center() - screen.center()).length() <= 4.0,
+        "Preferences not centered: {rect:?} / {screen:?}"
+    );
+    assert!(
+        rect.width() <= 510.0 && rect.height() <= screen.height() - 20.0,
+        "Preferences take too much room: {rect:?} / {screen:?}"
+    );
 }
 
 fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
@@ -355,6 +379,7 @@ mod tests {
             shell.state.effective.scale_percent = scale;
             shell.state.draft = shell.state.effective;
             for page in Page::ALL {
+                shell.settings_open = false;
                 shell.state.select_page(page);
                 let output = ctx.run(
                     RawInput {
@@ -366,6 +391,7 @@ mod tests {
                 assert!(!output.shapes.is_empty(), "{page:?} {size:?}");
             }
             for example in Example::ALL {
+                shell.settings_open = false;
                 shell.state.select_example(example);
                 let output = ctx.run(
                     RawInput {
@@ -393,6 +419,7 @@ mod tests {
             shell.state.effective.scale_percent = scale;
             shell.state.draft = shell.state.effective;
             for page in Page::ALL {
+                shell.settings_open = false;
                 shell.state.select_page(page);
                 let mut output = None;
                 for _ in 0..4 {
@@ -406,7 +433,10 @@ mod tests {
                 }
                 let layout = shell.layout.expect("panel geometry");
                 assert_layout(layout, ctx.content_rect());
-                let editor = matches!(page, Page::Editor | Page::Debug | Page::Performance);
+                let editor = matches!(
+                    page,
+                    Page::Editor | Page::Debug | Page::Performance | Page::Settings
+                );
                 assert_eq!(layout.filter.is_some(), editor);
                 let output = output.expect("painted frame");
                 let mut visible = Vec::new();
@@ -502,10 +532,17 @@ mod tests {
                     }
                 }
                 let has = |label: &str| labels.iter().any(|s| s == label);
-                let editor = matches!(page, Page::Editor | Page::Debug | Page::Performance);
+                let editor = matches!(
+                    page,
+                    Page::Editor | Page::Debug | Page::Performance | Page::Settings
+                );
                 assert_eq!(has("Projet"), editor);
                 assert_eq!(has("Scène"), editor);
                 assert_eq!(has("Préférences actives"), page == Page::Settings);
+                if page == Page::Settings {
+                    assert!(shell.settings_open);
+                    assert_settings_geometry(shell.settings_rect.unwrap(), ctx.content_rect());
+                }
                 assert_eq!(
                     has("Exemples prêts à l'emploi"),
                     page == Page::Examples && size[0] >= 1000.0
@@ -513,7 +550,10 @@ mod tests {
                 assert_eq!(has("Laboratoire d'exemples"), page == Page::Examples);
                 assert_eq!(has("Aucun projet ouvert"), editor && wide);
                 assert_eq!(has("Aucun élément sélectionné"), editor && wide);
-                assert_eq!(has("Contrôler l'interface"), page == Page::Editor && wide);
+                assert_eq!(
+                    has("Contrôler l'interface"),
+                    matches!(page, Page::Editor | Page::Settings) && wide
+                );
                 assert_eq!(has("Debug 3D"), page == Page::Debug);
                 assert_eq!(has("Mesures moteur"), page == Page::Performance);
                 assert!(!has("Stress de l'interface"), "stress has its own dock");
@@ -758,7 +798,88 @@ mod tests {
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let settings = shell.layout.unwrap().settings.center();
         let _ = menu_click_at(&ctx, &mut shell, settings, "Réglages");
-        assert_eq!(shell.state.page, Page::Settings);
+        assert_eq!(shell.state.page, Page::Editor);
+        assert!(shell.settings_open);
+    }
+
+    #[test]
+    fn application_preferences_are_centered_modal_and_keep_workspace() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        let before_layout = shell.panels.layout.clone();
+        let before_scene = shell.layout.unwrap().workspace;
+        let settings_pos = shell.layout.unwrap().settings.center();
+        let output = menu_click_at(&ctx, &mut shell, settings_pos, "Réglages");
+        assert!(shell.settings_open);
+        assert_eq!(shell.state.page, Page::Editor);
+        assert_eq!(shell.panels.layout, before_layout);
+        assert_eq!(shell.layout.unwrap().workspace, before_scene);
+        let rect = shell.settings_rect.unwrap();
+        assert_settings_geometry(rect, ctx.content_rect());
+        let title = header_menu_target(&output, rect, "Réglages de l'application");
+        let output = drag_tab(&ctx, &mut shell, title, title + Vec2::new(40.0, 30.0));
+        assert!(shell.settings_open);
+        assert_eq!(shell.settings_rect.unwrap(), rect, "Modal must not move");
+        let effective = shell.state.effective;
+        let _ = menu_click(&ctx, &mut shell, &output, "Thème sombre");
+        assert_ne!(shell.state.draft, effective);
+        assert_eq!(shell.state.effective, effective);
+        // A click on a background navigation control dismisses the modal,
+        // but must not execute that background control.
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        let header = shell.layout.unwrap().header;
+        let pos = header_menu_target(&output, header, "Apprendre");
+        let _ = menu_click_at(&ctx, &mut shell, pos, "Background navigation");
+        assert!(!shell.settings_open);
+        assert_eq!(shell.state.page, Page::Editor);
+        assert!(!egui::Popup::is_any_open(&ctx));
+        assert_eq!(shell.state.draft, effective);
+        assert_eq!(shell.panels.layout, before_layout);
+        assert_eq!(shell.layout.unwrap().workspace, before_scene);
+    }
+
+    #[test]
+    fn preferences_modal_applies_and_closes_without_leaving_learning() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        shell.state.select_example(Example::Lighting);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let pos = shell.layout.unwrap().settings.center();
+        let output = menu_click_at(&ctx, &mut shell, pos, "Réglages");
+        assert_eq!(shell.state.page, Page::Examples);
+        let dark = shell.state.effective.dark;
+        let output = menu_click(&ctx, &mut shell, &output, "Thème sombre");
+        let output = menu_click(&ctx, &mut shell, &output, "Appliquer");
+        assert_eq!(shell.state.effective.dark, !dark);
+        assert!(shell.settings_open);
+        let _ = menu_click(&ctx, &mut shell, &output, "Grille 2D");
+        assert_ne!(shell.state.draft, shell.state.effective);
+        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        assert!(!shell.settings_open);
+        assert_eq!(shell.state.draft, shell.state.effective);
+        assert_eq!(shell.state.effective.dark, !dark);
+        assert_eq!(shell.state.page, Page::Examples);
+        assert_eq!(shell.state.example, Example::Lighting);
+        let pos = shell.layout.unwrap().settings.center();
+        let output = menu_click_at(&ctx, &mut shell, pos, "Réglages");
+        let _ = menu_click(&ctx, &mut shell, &output, "Ouvrir les paramètres du moteur");
+        assert!(!shell.settings_open);
+        assert_eq!(shell.state.page, Page::Editor);
+        assert_eq!(
+            shell.panels.layout.selected(ui::dock_layout::Zone::Right),
+            Some(ui::dock_layout::Dock::Engine)
+        );
     }
 
     fn drag_tab(

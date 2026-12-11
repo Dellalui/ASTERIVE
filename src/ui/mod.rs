@@ -84,6 +84,8 @@ pub struct Shell {
     editor_wide: bool,
     pub(crate) custom_chrome: bool,
     pub(crate) layout: Option<LayoutMetrics>,
+    pub(crate) settings_open: bool,
+    pub(crate) settings_rect: Option<egui::Rect>,
     pub status: String,
 }
 
@@ -149,6 +151,8 @@ impl Shell {
             editor_wide: true,
             custom_chrome: true,
             layout: None,
+            settings_open: false,
+            settings_rect: None,
             status: "Interface native · scène 3D en développement".into(),
         }
     }
@@ -171,11 +175,15 @@ impl Shell {
         let width = viewport.width();
         let editor_wide = EditorPanels::wide(width, viewport.height());
         self.editor_wide = editor_wide;
-        // The two historical page values remain valid for existing links,
-        // but now route to tools without replacing the scene.
+        // Historical page values still work for existing links and tests.
+        // The settings dialog is not a workspace and never replaces the scene.
         match self.state.page {
             Page::Debug => self.open_tool(Dock::Debug, editor_wide),
             Page::Performance => self.open_tool(Dock::Performance, editor_wide),
+            Page::Settings => {
+                self.state.select_page(Page::Editor);
+                self.open_settings(ctx);
+            }
             _ => {}
         }
         let (header, tools) = self.header(ctx, width, editor_wide);
@@ -248,7 +256,7 @@ impl Shell {
                                 Page::Debug | Page::Performance => {
                                     unreachable!("tools route to editor")
                                 }
-                                Page::Settings => self.settings_page(ui),
+                                Page::Settings => unreachable!("settings route to modal"),
                                 Page::Editor => unreachable!(),
                             });
                     }
@@ -269,10 +277,15 @@ impl Shell {
             self.panels.peek = None;
             self.panels.rects = [None; 5];
         }
-        self.persist_layout(ctx);
-        if self.custom_chrome {
+        // Render last so the modal covers all embedded tools. The scene
+        // keeps the same layout, and no new OS window is created.
+        self.settings_rect = None;
+        if self.settings_open {
+            self.settings_dialog(ctx);
+        } else if self.custom_chrome {
             window_chrome::resize_edges(ctx);
         }
+        self.persist_layout(ctx);
     }
 
     fn persist_layout(&mut self, ctx: &egui::Context) {
@@ -412,10 +425,9 @@ impl Shell {
 
     fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) -> HeaderTools {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let settings = theme::settings_button(ui, self.state.page == Page::Settings);
+        let settings = theme::settings_button(ui, self.settings_open);
         if settings.clicked() {
-            egui::Popup::close_all(ui.ctx());
-            self.state.select_page(Page::Settings);
+            self.open_settings(ui.ctx());
         }
         theme::dropdown(ui, "Vue", |ui| {
             theme::menu_section(ui, "Affichage");
@@ -457,10 +469,7 @@ impl Shell {
                 ui.label(RichText::new("Atelier").weak());
                 ui.add_space(6.0);
             }
-            None => {
-                ui.label(RichText::new("Réglages").weak());
-                ui.add_space(6.0);
-            }
+            None => {}
         }
         match self.state.page {
             Page::Editor => {
@@ -499,9 +508,7 @@ impl Shell {
             }
             Page::Examples | Page::Learn => {}
             Page::Debug | Page::Performance => {}
-            Page::Settings => {
-                ui.small("Préférences générales");
-            }
+            Page::Settings => {}
         }
     }
 
@@ -535,21 +542,86 @@ impl Shell {
         }
     }
 
-    fn settings_page(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Réglages de l'application");
-        ui.label("Préférences générales. Les réglages graphiques possèdent leur propre panneau ancrable.");
-        self.application_settings(ui);
-        ui.add_space(10.0);
-        if ui.button("Ouvrir les paramètres du moteur").clicked() {
-            self.open_tool_for_context(Dock::Engine);
+    fn open_settings(&mut self, ctx: &egui::Context) {
+        if self.settings_open {
+            return;
         }
+        egui::Popup::close_all(ctx);
+        self.state.cancel();
+        self.panels.dragging = None;
+        self.settings_open = true;
+        ctx.request_repaint();
     }
 
-    fn application_settings(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Application");
-        self.preferences(ui);
-        if self.state.effective.help {
-            ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
+    fn settings_dialog(&mut self, ctx: &egui::Context) {
+        let screen = ctx.content_rect();
+        let width = 460.0_f32.min((screen.width() - 64.0).max(120.0));
+        let body_height = (screen.height() - 150.0).max(100.0);
+        let id = egui::Id::new("application_preferences_modal");
+        let mut open_engine = false;
+        let response = egui::Modal::new(id)
+            .area(
+                egui::Modal::default_area(id)
+                    .movable(false)
+                    .fade_in(false)
+                    .default_size(egui::vec2(width + 36.0, 360.0)),
+            )
+            .backdrop_color(Color32::from_black_alpha(48))
+            .frame(
+                egui::Frame::popup(&ctx.style())
+                    .fill(theme::surface_color(
+                        ctx.style().visuals.dark_mode,
+                        theme::Surface::Properties,
+                    ))
+                    .inner_margin(egui::Margin::same(18))
+                    .corner_radius(10),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(width);
+                ui.horizontal(|ui| {
+                    ui.heading("Réglages de l'application");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("×").on_hover_text("Fermer").clicked() {
+                            ui.close();
+                        }
+                    });
+                });
+                ui.small("Préférences générales");
+                ui.add_space(8.0);
+                ScrollArea::vertical()
+                    .id_salt("application_preferences_body")
+                    .max_height(body_height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        self.preferences(ui);
+                        if self.state.effective.help {
+                            ui.add_space(4.0);
+                            ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
+                        }
+                    });
+                ui.add_space(12.0);
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Ouvrir les paramètres du moteur").clicked() {
+                        open_engine = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Fermer").clicked() {
+                            ui.close();
+                        }
+                    });
+                });
+            });
+        self.settings_rect = Some(response.response.rect);
+        if open_engine || response.should_close() {
+            // Applied preferences stay effective. Only unapplied edits
+            // are discarded, including on Escape or backdrop click.
+            self.state.cancel();
+            self.settings_open = false;
+            self.settings_rect = None;
+            if open_engine {
+                self.open_tool_for_context(Dock::Engine);
+            }
+            ctx.request_repaint();
         }
     }
 

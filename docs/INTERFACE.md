@@ -11,7 +11,7 @@
 | Réglages | Échelle, thème, grille, console, aide et préférences | Réglages applicatifs futurs |
 | Panneau Moteur | Catégories des paramètres graphiques | Renderer et paramètres réels |
 
-L'éditeur reste visible pendant les diagnostics et réglages du moteur. Les fonctions non réalisées portent EN DEV en rouge, sans faux objets ni mesures inventées. Apprendre et les préférences générales conservent leurs propres espaces.
+L'éditeur reste visible pendant les diagnostics et réglages du moteur. Les fonctions non réalisées portent EN DEV en rouge, sans faux objets ni mesures inventées. Apprendre conserve son espace ; les préférences générales s'affichent au-dessus de la vue courante.
 
 ## Disposition par défaut
 
@@ -38,7 +38,7 @@ La disposition est enregistrée automatiquement dans `asterive-settings.layout` 
 
 Console : journal réel et exemples explicitement identifiés, filtres, explications, contrôle local, effacement et export local. Un diagnostic pédagogique n'augmente pas le compteur d'erreurs réelles. Debug : outils de debug visuel prévus, encore EN DEV. Performances : adaptateur wgpu effectivement détecté et catégories de métriques indisponibles. Stress : cinq charges de transitions d'état et de disposition exécutées sur CPU dans un état isolé, sans toucher au projet ni à la vraie disposition. Le test ne mesure ni FPS ni GPU.
 
-Les commandes de préférences modifient un brouillon ; appliquer le rend effectif, annuler revient à l'effectif, défaut prépare les valeurs initiales et enregistrer persiste l'effectif. La préférence Console dans l'éditeur et la visibilité du panneau Console sont synchronisées. Les préférences complètes sont dans Réglages ; l'engrenage ne duplique pas les paramètres du renderer. Le panneau Moteur est accessible depuis l'onglet Moteur, le filtre et Scène > Paramètres du moteur.
+Les commandes de préférences modifient un brouillon ; appliquer le rend effectif, annuler revient à l'effectif, défaut prépare les valeurs initiales et enregistrer persiste l'effectif. La préférence Console dans l'éditeur et la visibilité du panneau Console sont synchronisées. Les préférences complètes sont dans la modale Réglages ; l'engrenage ne change pas de page et ne duplique pas les paramètres du renderer. Le panneau Moteur est accessible depuis l'onglet Moteur, le filtre et Scène > Paramètres du moteur.
 
 Le catalogue illustré appartient uniquement à Exemples : panneau gauche redimensionnable à partir de 1000 points logiques, sélecteur compact en dessous. Le Guide contient des liens vers ce catalogue.
 
@@ -47,3 +47,7 @@ Le catalogue illustré appartient uniquement à Exemples : panneau gauche redime
 La fenêtre démarre sans les décorations système. Les commandes réduire, agrandir/restaurer et fermer sont en haut à droite. Glisser sur la zone libre du titre déplace la fenêtre ; double-clic agrandit/restaure, les huit bords/coins redimensionnent. Vue contient le plein écran et la grille de l'Éditeur. Le mode de secours est `cargo run --release -- --native-titlebar`. Le snap Windows et les compositeurs Linux restent à vérifier.
 
 Le titre conserve 54 points et la ligne contextuelle/utilitaire 32 points ; sous 1200 points disponibles, la navigation se replie sur une ligne supplémentaire. Les menus principaux conservent leur déploiement vertical de 60 ms, glissement de trois points, fondu et rotation de flèche. Fermeture immédiate, entrée inactive durant le mouvement, filtre maintenu ouvert pendant les choix. Les menus propres aux docks utilisent les menus natifs d'egui. Le logo bleu provient de la maquette approuvée le 11 décembre 2026 (bitmap 64 × 64 transparent, `assets/branding/asterive.png`). Les nuances de surface, dégradés directionnels, ombre intérieure du viewport et contours discrets restent inchangés. Aucun effet de rendu 3D n'est simulé.
+
+### Fenêtre des préférences générales
+
+Cliquer sur l'engrenage ouvre un dialogue fixe au milieu de l'application, au-dessus de l'éditeur ou de l'espace pédagogique courant. La scène et les panneaux restent en place, le fond est légèrement assombri et ses contrôles ne sont pas actionnables pendant l'ouverture. La modale ne se déplace pas par glissement et s'adapte aux dimensions disponibles ; le contenu peut défiler. Appliquer garde le dialogue ouvert, Annuler restaure le brouillon, Défaut prépare les valeurs initiales et Enregistrer persiste les valeurs appliquées. Fermer, ×, Échap ou clic extérieur ferment en abandonnant seulement les modifications non appliquées. Le bouton Ouvrir les paramètres du moteur ferme la modale et ouvre le panneau Moteur, qui reste ancrable. Les préférences ne sont ni un dock ni une fenêtre système indépendante.
