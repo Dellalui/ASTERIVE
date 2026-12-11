@@ -1,6 +1,6 @@
 # Architecture proposée
 
-Statut : proposition de démarrage, non implémentée. Aucune version de bibliothèque n'est figée avant A00.
+Statut : architecture 3D proposée ; première interface native implémentée, décision UI provisoire documentée. Le choix du pipeline 3D complet reste à valider.
 
 ## 1. Choix de pile
 
@@ -39,7 +39,7 @@ docs/
 .github/workflows/
 ```
 
-Ces dossiers sont un plan de structure, pas des modules déjà disponibles. Ne créer que ceux utiles à l'étape active.
+La V0.1.0-dev crée seulement main.rs, lib.rs, catalog.rs, model.rs, settings.rs et ui/. Le noyau ne dépend pas d'egui ni de wgpu. La fonctionnalité Cargo desktop isole eframe/wgpu. La fenêtre appelle le noyau, et les diagrammes pédagogiques restent dans ui/diagrams.rs. Le renderer 3D est absent ; ne créer que les modules utiles à l'étape active.
 
 ## 3. Paramètres
 
@@ -52,7 +52,7 @@ Une configuration typée est l'unique source de vérité. Distinguer réglages d
 | Qualité | Filtrage texture, MSAA si supporté | Ombres, bloom, post-traitement, LOD |
 | Diagnostic | HUD activable, export JSON | Temps GPU, VRAM, captures et traces |
 
-Prévoir profils Bas, Moyen, Élevé et Personnalisé. Aucun profil ne doit afficher un réglage décoratif qui n'a aucun effet. Les réglages encore indisponibles restent dans la roadmap.
+Prévoir profils Bas, Moyen, Élevé et Personnalisé. Aucun profil ne doit afficher un réglage décoratif qui n'a aucun effet. Les réglages encore indisponibles restent dans la roadmap et peuvent être représentés dans les menus comme entrées inactives marquées EN DEV en rouge, sans valeur effective fictive.
 
 ## 4. Boucle et ressources
 

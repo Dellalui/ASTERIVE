@@ -1,10 +1,11 @@
 # Roadmap
 
-Toutes les étapes moteur sont à faire. Les cases ne sont cochées qu'avec preuves et liens vers les résultats de validation.
+Les étapes moteur 3D restent à faire ; l'interface native initiale est codée. Les cases ne sont cochées qu'avec preuves et liens vers les résultats de validation.
 
 | ID | Priorité | Étape | Critère de sortie |
 |---|---|---|---|
 | A00 | P0 | Choisir et figer la pile Rust | Décision documentée, dépendances vérifiées, environnement de référence |
+| A00-UI | P0 | Coquille native et menus V0.1.0-dev | Six espaces, états EN DEV, schémas pédagogiques, préférences et tests de rendu de la fenêtre ; CI à vérifier |
 | A01 | P0 | Fenêtre native et cycle de vie | Premier rendu, redimensionnement, fermeture, erreurs de surface gérées |
 | A02 | P0 | Scène simple et caméra | Triangle puis cube/plan, profondeur, navigation stable et contrôlable |
 | A03 | P0 | Paramètres graphiques | Menu réellement fonctionnel, validation, profils et persistance, restauration |

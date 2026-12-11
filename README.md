@@ -2,9 +2,15 @@
 
 **Moteur graphique 3D natif, modulaire et multiplateforme, écrit en Rust.**
 
-> Statut : initialisation documentaire. Aucun moteur exécutable ni résultat de benchmark n'est encore disponible.
+> Statut : V0.1.0-dev, première interface native. Le renderer 3D, les projets et les mesures moteur restent EN DEV.
 
 Asterive est un nouveau projet indépendant de Brume. Son premier objectif est de construire un socle de rendu temps réel fiable et configurable, avant d'ajouter progressivement les fonctionnalités d'un moteur de jeu généraliste.
+
+## Interface actuelle
+
+Six espaces en français : Éditeur, Exemples, Apprendre, Debug, Performances et Réglages. La scène est vide ; une grille 2D peut être affichée. Les fonctionnalités non implémentées portent un indicateur rouge **EN DEV** et les commandes moteur ne sont pas actives. Les trois schémas interactifs (projection d'un cube, incidence lumineuse, halo) sont pédagogiques, pas des rendus de scène. Le catalogue prépare aussi terrain/LOD, atmosphère, particules et stress. Les diagnostics réels et les exemples d'erreurs sont séparés.
+
+Préférences opérationnelles : thème clair/sombre, échelle de l'interface, grille, console, aide, appliquer/annuler/défaut/enregistrer, plein écran depuis Réglages. Export local des diagnostics, cinq charges de stress de l'état de l'interface. Aucun FPS, temps GPU, RAM ou VRAM du moteur n'est simulé.
 
 ## Objectif de la première version
 
@@ -23,12 +29,12 @@ Une application native qui ouvre une scène 3D simple et permet de modifier les 
 
 | Cible | Priorité | État |
 |---|---|---|
-| Windows x86-64 | P0 | À implémenter |
-| Linux x86-64 | P0 | À implémenter |
+| Windows x86-64 | P0 | Interface à compiler et tester |
+| Linux x86-64 | P0 | Interface à compiler et tester |
 | Android ARM64 | P1 | Architecture à préparer ; portage après le socle PC |
 | macOS / autres | P2 | À évaluer, sans engagement |
 
-Rust est retenu. La pile graphique et les versions de dépendances seront validées à l'étape A00. La piste privilégiée est `wgpu` + `winit`, avec interface légère (par exemple `egui`) ; Bevy reste une alternative à comparer. Aucun backend, GPU ou appareil n'est encore certifié.
+Rust est retenu. Ce jalon utilise egui/eframe 0.33.3, wgpu 27.0.1 et winit via eframe pour la fenêtre et le dessin de l'interface. La décision sur le pipeline 3D reste à prendre ; le noyau d'état n'a pas de dépendance graphique. Aucun GPU ou appareil n'est encore certifié.
 
 ## Documentation
 
@@ -42,15 +48,17 @@ Rust est retenu. La pile graphique et les versions de dépendances seront valid�
 
 ## Démarrage
 
-Le dépôt contient actuellement uniquement la documentation et les règles de travail. Le premier développement Rust devra fournir un `Cargo.toml`, un `Cargo.lock` et un exécutable documenté. Après cette étape, les commandes de référence seront :
+Installer Rust stable (au minimum Rust 1.88), puis ouvrir un terminal à la racine du dépôt. Sous Windows, utiliser la chaîne MSVC avec les outils de compilation Visual Studio.
 
 ```sh
 cargo build --release
 cargo run --release
-cargo test --workspace
+cargo test --all-targets
 ```
 
-Ces commandes ne sont pas encore exécutables dans ce dépôt initial. La CI documentaire, elle, est préparée.
+Le premier build résout les dépendances et génère Cargo.lock ; le verrou doit être enregistré après résolution vérifiée. Le test natif automatisé utilise `cargo run --release -- --smoke-ui` et écrit ses captures dans test-output/ui-smoke/. Les préférences sont enregistrées localement dans asterive-settings.ui, à la racine de lancement.
+
+[Guide de l'interface](docs/INTERFACE.md) · [Décision de pile UI](docs/decisions/0001-interface.md).
 
 ## Contribution et distribution
 

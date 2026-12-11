@@ -10,7 +10,7 @@ Construire un moteur graphique 3D générique en Rust, capable de produire des s
 - Dépôt cible : `Dellalui/ASTERIVE`, indépendant de Brume.
 - Langage : Rust natif ; shaders WGSL si la pile wgpu est retenue.
 - Public cible initial : développeur du moteur et utilisateurs techniques ; futur moteur de jeu généraliste.
-- Langue de documentation : français. Identifiants de code et interfaces techniques en anglais, sauf justification.
+- Documentation et interface utilisateur en français ; identifiants de code en anglais.
 
 ## Principes
 
@@ -20,6 +20,10 @@ Construire un moteur graphique 3D générique en Rust, capable de produire des s
 4. Concevoir pour les plateformes modestes : travail GPU/CPU borné, ressources libérées, budgets explicites.
 5. Traiter le rythme d'image comme un objectif distinct des FPS moyens. Ne pas déduire la fluidité du seul compteur FPS.
 6. Conserver des comportements déterministes et des paramètres versionnés. Chaque optimisation doit pouvoir être comparée et désactivée lorsque pertinent.
+
+## Expérience utilisateur
+
+Asterive doit être un atelier graphique pédagogique : une navigation simple, un laboratoire d'exemples, des paramètres progressifs et un diagnostic expliquant les problèmes et les corrections. Tout élément inachevé est explicitement marqué EN DEV en rouge. Une démonstration illustrative ne doit jamais être confondue avec un résultat du moteur.
 
 ## Hors périmètre initial
 

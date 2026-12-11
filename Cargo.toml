@@ -1,0 +1,21 @@
+[package]
+name = "asterive"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+default-run = "asterive"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:eframe", "dep:wgpu"]
+
+[dependencies]
+eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts", "wgpu", "x11", "wayland"], optional = true }
+# Explicit native backends for eframe with default features disabled.
+wgpu = { version = "=27.0.1", default-features = false, features = ["std", "wgsl", "vulkan", "dx12"], optional = true }
+
+[[bin]]
+name = "asterive"
+path = "src/main.rs"
+required-features = ["desktop"]

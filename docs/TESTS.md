@@ -1,6 +1,6 @@
 # Tests, stress et performances
 
-Statut : protocole prévu ; aucun test Rust, GPU ou Android n'existe encore. La première CI doit vérifier la documentation ; les workflows Rust seront ajoutés à A01 et exécutés dès que le code existe.
+Statut : première CI Rust et tests de l'interface écrits ; leurs résultats doivent être vérifiés. Le moteur 3D et les tests Android restent à réaliser.
 
 ## Tests adaptés à chaque changement
 
@@ -25,3 +25,11 @@ Toute comparaison avant/après utilise même machine, GPU/pilote, résolution, r
 ## Exports et CI
 
 Exports JSON versionnés : version du moteur/commit, plateforme, GPU/pilote si connu, configuration effective, scénario, graine, durée, métriques, unités et données indisponibles explicitement nulles. Utiliser des fixtures indépendantes du backend pour les invariants. CI : formatage, lint, compilation, tests rapides ; workflows séparés pour GPU, compatibilité, stress et mesures longues. Les captures logicielles ne remplacent pas un test sur GPU réel.
+
+## V0.1.0-dev — interface
+
+- `cargo test --release --no-default-features --lib` : noyau sans GPU (9 tests), bornes, fichiers de préférences, navigation, erreurs pédagogiques et stress.
+- `cargo test --release --all-targets` : ajoute le rendu egui headless de toutes les pages et exemples aux tailles 1440×900 et 800×640. Ne certifie pas l'apparence pixel à pixel.
+- `cargo run --release -- --smoke-ui` : démarre une vraie fenêtre wgpu, parcourt six pages et les trois schémas, reçoit huit captures GPU, vérifie taille et présence de rouge, écrit les images PPM dans test-output/ui-smoke/. Timeout explicite ; pas d'écriture des préférences utilisateur. CI Linux sous Xvfb et Vulkan logiciel. Ne remplace pas une recette visuelle humaine ni un test GPU matériel.
+- Stress interface : 10 / 100 / 1000 / 10000 / 50000 transitions déterministes (navigation, exemples, préférences et journal borné à 64 événements), exécution isolée. La durée affichée est un temps CPU d'état, jamais un FPS. La scène de stress 3D reste EN DEV.
+- Recette manuelle : redimensionner, ouvrir toutes les pages, changer les trois démonstrations, vérifier les mentions EN DEV, filtrer un diagnostic pédagogique, exporter, appliquer/annuler/rétablir et enregistrer les préférences, relancer et tester le plein écran. Vérifier la lisibilité à petite taille et DPI élevé.

@@ -1,6 +1,14 @@
 # Journal des modifications
 
-## Non publié — initialisation documentaire
+## 0.1.0-dev — interface native initiale (11 décembre 2026)
+
+- Six espaces en français, panneaux latéraux, console, scène vierge et indicateurs EN DEV rouges.
+- Sept exemples documentés, dont trois schémas 2D interactifs.
+- Préférences d'interface, diagnostic et export local, stress d'état à cinq charges.
+- Tests noyau, rendu headless et smoke natif, workflows Windows/Linux.
+- Renderer 3D non implémenté ; validation CI et matérielle nécessaire.
+
+## Initialisation documentaire
 
 - Création de l'identité Asterive Engine et d'une base Git indépendante.
 - Définition du périmètre graphique, de l'architecture candidate, de la roadmap et de la stratégie de validation.

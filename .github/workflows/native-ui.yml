@@ -1,0 +1,75 @@
+name: Native UI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/native-ui.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/native-ui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - run: rustup component add rustfmt
+      - name: Formatting check
+        run: cargo fmt --all -- --check
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup default stable
+      - run: rustup component add clippy
+      - name: Native Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-vulkan-drivers libvulkan1 libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev pkg-config
+      - name: Resolve dependencies
+        run: cargo generate-lockfile
+      - name: Core tests without graphics
+        run: cargo test --release --locked --no-default-features --lib
+      - name: Native UI tests
+        run: cargo test --release --locked --all-targets
+      - name: Lint
+        run: cargo clippy --release --locked --all-targets
+      - name: Build native UI
+        run: cargo build --release --locked
+      - name: Native screenshot smoke (software Vulkan)
+        if: runner.os == 'Linux'
+        env:
+          WGPU_BACKEND: vulkan
+        run: |
+          set -o pipefail
+          mkdir -p test-output
+          timeout 110s xvfb-run -a -s '-screen 0 1600x1000x24' ./target/release/asterive --smoke-ui 2>&1 | tee test-output/ui-smoke.log
+          grep -q 'ASTERIVE_UI_SMOKE_OK captures=8' test-output/ui-smoke.log
+          test "$(find test-output/ui-smoke -name '*.ppm' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ui-${{ matrix.os }}
+          path: |
+            Cargo.lock
+            test-output/ui-smoke/
+            test-output/ui-smoke.log
+          if-no-files-found: warn
