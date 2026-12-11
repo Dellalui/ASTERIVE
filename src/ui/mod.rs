@@ -1,4 +1,5 @@
 mod diagrams;
+pub(crate) mod editor_panels;
 pub(crate) mod theme;
 
 use asterive::{
@@ -57,6 +58,7 @@ pub struct Shell {
     pub smoke: Option<super::Smoke>,
     appearance: Option<Preferences>,
     logo: Option<egui::TextureHandle>,
+    pub(crate) panels: editor_panels::EditorPanels,
     pub status: String,
 }
 
@@ -85,6 +87,7 @@ impl Shell {
             smoke: smoke.then(super::Smoke::new),
             appearance: None,
             logo: None,
+            panels: editor_panels::EditorPanels::default(),
             status: "Interface native · scène 3D en développement".into(),
         }
     }
@@ -103,7 +106,9 @@ impl Shell {
         if self.logo.is_none() {
             self.logo = Some(theme::logo_texture(ctx));
         }
-        let width = ctx.content_rect().width();
+        let viewport = ctx.content_rect();
+        let width = viewport.width();
+        let editor_wide = editor_panels::EditorPanels::wide(width, viewport.height());
         egui::TopBottomPanel::top("navigation")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(12, 6)))
             .show(ctx, |ui| {
@@ -159,6 +164,9 @@ impl Shell {
                 .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 5)))
                 .show(ctx, |ui| self.editor_journal(ui));
         }
+        if page == Page::Editor && editor_wide {
+            self.panels.docked(ctx);
+        }
         if catalog_sidebar {
             egui::SidePanel::left("examples_catalog")
                 .frame(theme::panel(ctx))
@@ -176,7 +184,7 @@ impl Shell {
         egui::CentralPanel::default()
             .frame(theme::panel(ctx))
             .show(ctx, |ui| match page {
-                Page::Editor => self.editor(ui),
+                Page::Editor => self.editor(ui, editor_wide),
                 _ => {
                     ScrollArea::vertical()
                         .id_salt(("workspace", page.title()))
@@ -190,6 +198,9 @@ impl Shell {
                         });
                 }
             });
+        if page == Page::Editor && !editor_wide {
+            self.panels.floating(ctx);
+        }
     }
 
     fn editor_journal(&mut self, ui: &mut egui::Ui) {
@@ -286,7 +297,7 @@ impl Shell {
         engine_settings(ui);
     }
 
-    fn editor(&mut self, ui: &mut egui::Ui) {
+    fn editor(&mut self, ui: &mut egui::Ui, wide: bool) {
         theme::card(ui, false).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
@@ -308,6 +319,7 @@ impl Shell {
                     self.state.effective.grid = grid;
                     self.state.draft.grid = grid;
                 }
+                self.panels.toolbar(ui, wide);
                 if self.state.effective.help {
                     ui.small("La grille sert uniquement de repère visuel.");
                 }

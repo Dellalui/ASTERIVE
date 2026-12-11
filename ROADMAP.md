@@ -8,6 +8,7 @@ Les étapes moteur 3D restent à faire ; l'interface native initiale est codée.
 | A00-UI | P0 | Coquille native et menus V0.1.0-dev | Six espaces, états EN DEV, schémas pédagogiques, préférences et tests de rendu de la fenêtre ; CI initiale réussie |
 | A00-UI-VIS | P0 | Harmonisation avec la maquette | Logo, ergonomie, contraste, disposition adaptative, captures et validation utilisateur |
 | A00-UI-ORG | P0 | Espaces spécialisés et suppression des doublons | Contrôles propriétaires par page, éditeur dégagé, test de non-régression des textes rendus, recette utilisateur |
+| A00-UI-DOCK | P0 | Panneaux contextuels de l'Éditeur | Hiérarchie/calques, inspecteur, fichiers, états vides EN DEV, disposition adaptative et tests ; raccordement aux données de scène/projet dans les jalons suivants |
 | A01 | P0 | Fenêtre native et cycle de vie | Premier rendu, redimensionnement, fermeture, erreurs de surface gérées |
 | A02 | P0 | Scène simple et caméra | Triangle puis cube/plan, profondeur, navigation stable et contrôlable |
 | A03 | P0 | Paramètres graphiques | Menu réellement fonctionnel, validation, profils et persistance, restauration |

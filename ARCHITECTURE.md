@@ -78,3 +78,7 @@ Documenter sous `docs/decisions/` la pile choisie, les versions compatibles, le 
 ### Espaces spécialisés
 
 La navigation sélectionne un espace propriétaire des outils : Éditeur (vue de scène, menu Projet et journal succinct optionnel), Exemples (catalogue latéral ou sélecteur compact), Apprendre (fiches et liens vers Exemples), Debug (console filtrable, détails et export), Performances (stress et mesures), Réglages (préférences et paramètres moteur). Aucun panneau de réglages global n'est monté en dehors de Réglages ; aucun catalogue latéral hors Exemples. L'état et la persistance restent partagés, sans duplication de contrôles ni nouveau format de données.
+
+### Panneaux de l'Éditeur
+
+`src/ui/editor_panels.rs` possède les trois docks contextuels : organisation de scène (hiérarchie et calques), inspecteur et explorateur de fichiers. Visibilité indépendante en mode large (1240 × 700 points logiques minimum), un panneau flottant à la fois en mode compact. Les choix de disposition vivent uniquement pendant la session. Aucun modèle de scène, projet, calque ou fichier fictif ; la grille d'inspection est indicative, sans valeurs éditables. Les fichiers de code Rust futurs pourront contenir des modules, structs, enums et traits ; aucun langage de scripting ou éditeur de code n'est choisi à ce stade. Le catalogue et les réglages globaux restent dans leurs propres espaces.

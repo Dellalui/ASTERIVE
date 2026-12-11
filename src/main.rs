@@ -64,7 +64,7 @@ impl eframe::App for Shell {
     }
 }
 
-const CAPTURES: [(Page, Option<Example>, &str); 10] = [
+const CAPTURES: [(Page, Option<Example>, &str); 11] = [
     (Page::Editor, None, "editor"),
     (Page::Examples, Some(Example::Geometry), "geometry"),
     (Page::Examples, Some(Example::Lighting), "lighting"),
@@ -75,6 +75,7 @@ const CAPTURES: [(Page, Option<Example>, &str); 10] = [
     (Page::Settings, None, "settings"),
     (Page::Settings, None, "settings-light"),
     (Page::Editor, None, "editor-compact"),
+    (Page::Editor, None, "editor-compact-properties"),
 ];
 
 pub struct Smoke {
@@ -125,6 +126,8 @@ impl Smoke {
             if name == "settings-light" {
                 shell.state.effective.dark = false;
                 shell.state.draft = shell.state.effective;
+            } else if name == "editor-compact-properties" {
+                shell.panels.compact = Some(ui::editor_panels::Dock::Properties);
             } else if name == "editor-compact" {
                 shell.state.effective.dark = true;
                 shell.state.effective.scale_percent = 125;
@@ -295,6 +298,13 @@ mod tests {
                     (page == Page::Debug) as usize,
                     "{page:?} {size:?}"
                 );
+                for title in ["Hiérarchie", "Calques", "Inspecteur de propriétés", "Fichiers du projet"] {
+                    assert_eq!(
+                        count(title),
+                        (page == Page::Editor && size[0] >= 1240.0 && size[1] >= 700.0) as usize,
+                        "{title}: {page:?} {size:?}"
+                    );
+                }
                 assert_eq!(
                     count("Stress de l'interface"),
                     (page == Page::Performance) as usize,
@@ -303,4 +313,45 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn editor_docks_hide_reopen_and_compact_inspector_renders() {
+        use ui::editor_panels::Dock;
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let paint = |shell: &mut Shell, size: [f32; 2]| {
+            let mut labels = Vec::new();
+            for _ in 0..3 {
+                let output = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                        ..Default::default()
+                    },
+                    |ctx| shell.draw(ctx),
+                );
+                labels.clear();
+                for shape in &output.shapes {
+                    collect_text(&shape.shape, &mut labels);
+                }
+            }
+            labels
+        };
+        for (dock, title) in [
+            (Dock::Elements, "Hiérarchie"),
+            (Dock::Properties, "Inspecteur de propriétés"),
+            (Dock::Files, "Fichiers du projet"),
+        ] {
+            shell.panels.toggle(dock, true);
+            assert!(!paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            shell.panels.toggle(dock, true);
+            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+        }
+        shell.panels.toggle(Dock::Properties, false);
+        let labels = paint(&mut shell, [800.0, 640.0]);
+        assert!(labels.iter().any(|s| s == "Inspecteur de propriétés"));
+        assert!(labels.iter().any(|s| s == "Aucun élément sélectionné"));
+        assert!(!labels.iter().any(|s| s == "Hiérarchie"));
+        shell.state.select_page(Page::Examples);
+        assert!(!paint(&mut shell, [800.0, 640.0]).iter().any(|s| s == "Inspecteur de propriétés"));
+    }
+
 }

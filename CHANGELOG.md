@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — panneaux contextuels
+
+- Hiérarchie et calques, inspecteur de propriétés, fichiers du projet, uniquement dans Éditeur.
+- Docks masquables, redimensionnables, disposition compacte flottante.
+- États vides EN DEV, sans faux objets, valeurs ou fichiers ; trois tests supplémentaires et une capture.
+
 ## Non publié — organisation des espaces
 
 - Éditeur dégagé, menu Projet contextuel et journal compact optionnel.
