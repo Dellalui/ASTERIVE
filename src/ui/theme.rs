@@ -142,6 +142,22 @@ pub fn primary(text: &str) -> egui::Button<'_> {
         .min_size(Vec2::new(60.0, 30.0))
 }
 
+/// Draw a disclosure arrow with lines, rather than relying on a font glyph
+/// which may be absent from the bundled fonts.
+pub fn dropdown(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
+    let response = ui.menu_button(format!("{title}    "), contents).response;
+    let c = response.rect.right_center() - egui::vec2(10.0, 0.0);
+    let stroke = Stroke::new(1.3_f32, ui.visuals().text_color());
+    ui.painter().line_segment(
+        [c + egui::vec2(-3.0, -2.0), c + egui::vec2(0.0, 2.0)],
+        stroke,
+    );
+    ui.painter().line_segment(
+        [c + egui::vec2(0.0, 2.0), c + egui::vec2(3.0, -2.0)],
+        stroke,
+    );
+}
+
 pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui::Response {
     let width = if compact { 105.0 } else { 142.0 };
     let text = RichText::new(page.title()).size(16.0).strong();

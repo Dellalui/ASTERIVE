@@ -59,7 +59,7 @@ impl eframe::App for Shell {
         }
         self.draw(ctx);
         if let Some(test) = &mut smoke {
-            test.after(ctx);
+            test.after(ctx, self.layout.expect("layout after drawing"));
         }
         self.smoke = smoke;
     }
@@ -140,17 +140,37 @@ impl Smoke {
         }
     }
 
-    fn after(&mut self, ctx: &egui::Context) {
+    fn after(&mut self, ctx: &egui::Context, layout: ui::LayoutMetrics) {
         if self.stage == CAPTURES.len() {
             return;
         }
         self.frames = self.frames.saturating_add(1);
         if self.frames >= 5 && !self.requested {
+            assert_layout(layout, ctx.content_rect());
             self.requested = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
         ctx.request_repaint();
     }
+}
+
+fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
+    // All bounds are in logical points. A screenshot containing a logo is
+    // not sufficient evidence that the workspace is still visible.
+    let max_header = if screen.width() >= 1150.0 { 205.0 } else { 250.0 };
+    assert!(
+        layout.header.height() > 0.0 && layout.header.height() <= max_header,
+        "Header consumes the window: {layout:?}, screen={screen:?}"
+    );
+    assert!(
+        layout.workspace.height() >= (screen.height() * 0.22).max(100.0)
+            && layout.workspace.width() >= 100.0,
+        "Workspace too small: {layout:?}, screen={screen:?}"
+    );
+    assert!(
+        layout.workspace.top() >= layout.header.bottom() - 1.0,
+        "Header overlaps workspace: {layout:?}"
+    );
 }
 
 fn check_capture(image: &ColorImage, name: &str) {
@@ -238,6 +258,66 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn header_reserves_only_its_rows_across_sizes_and_pages() {
+        for (size, scale) in [
+            ([1920.0, 1080.0], 100),
+            ([1440.0, 900.0], 100),
+            ([1150.0, 760.0], 100),
+            ([800.0, 640.0], 100),
+            ([960.0, 720.0], 125),
+            ([1650.0, 896.0], 90),
+        ] {
+            let ctx = egui::Context::default();
+            let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+            shell.state.effective.scale_percent = scale;
+            shell.state.draft = shell.state.effective;
+            for page in Page::ALL {
+                shell.state.select_page(page);
+                let mut output = None;
+                for _ in 0..4 {
+                    output = Some(ctx.run(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                            ..Default::default()
+                        },
+                        |ctx| shell.draw(ctx),
+                    ));
+                }
+                let layout = shell.layout.expect("panel geometry");
+                assert_layout(layout, ctx.content_rect());
+                let output = output.expect("painted frame");
+                let mut visible = Vec::new();
+                for shape in &output.shapes {
+                    collect_visible_text(&shape.shape, shape.clip_rect, &mut visible);
+                }
+                for label in ["Éditeur", "Exemples", "Apprendre", "Debug", "Performances", "Réglages"] {
+                    assert!(visible.iter().any(|text| text == label), "Hidden {label}, {page:?} {size:?} {scale}%");
+                }
+                if page == Page::Editor {
+                    assert!(visible.iter().any(|text| text == "SCÈNE VIERGE"), "Scene hidden at {size:?} {scale}%");
+                }
+            }
+        }
+    }
+
+    fn collect_visible_text(shape: &egui::epaint::Shape, clip: Rect, labels: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => {
+                let bounds = text.visual_bounding_rect();
+                if clip.expand(1.0).contains_rect(bounds) {
+                    labels.push(text.galley.text().trim().to_owned());
+                }
+            }
+            egui::epaint::Shape::Vec(children) => {
+                for child in children {
+                    collect_visible_text(child, clip, labels);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn collect_text(shape: &egui::epaint::Shape, labels: &mut Vec<String>) {
         match shape {
             egui::epaint::Shape::Text(text) => labels.push(text.galley.text().to_owned()),

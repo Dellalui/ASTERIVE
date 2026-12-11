@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — correction de disposition
+
+- Corrige le bandeau supérieur qui occupait la fenêtre : rangées à hauteur bornée et espace central préservé.
+- Flèches de sous-menu tracées directement, marges du titre ajustées.
+- Test de géométrie et visibilité sur six configurations ; assertions ajoutées au smoke natif.
+
 ## Non publié — barre de titre et navigation
 
 - Décorations système remplacées par une barre Asterive, commandes natives, déplacement et resize.

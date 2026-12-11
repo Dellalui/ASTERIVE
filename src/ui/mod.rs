@@ -49,6 +49,13 @@ fn dev_panel(ui: &mut egui::Ui, title: &str, reason: &str) {
         });
 }
 
+/// Bounds of the visible application panels, not estimates of GPU performance.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct LayoutMetrics {
+    pub(crate) header: egui::Rect,
+    pub(crate) workspace: egui::Rect,
+}
+
 pub struct Shell {
     pub state: State,
     path: PathBuf,
@@ -61,6 +68,7 @@ pub struct Shell {
     logo: Option<egui::TextureHandle>,
     pub(crate) panels: editor_panels::EditorPanels,
     pub(crate) custom_chrome: bool,
+    pub(crate) layout: Option<LayoutMetrics>,
     pub status: String,
 }
 
@@ -91,6 +99,7 @@ impl Shell {
             logo: None,
             panels: editor_panels::EditorPanels::default(),
             custom_chrome: true,
+            layout: None,
             status: "Interface native · scène 3D en développement".into(),
         }
     }
@@ -112,7 +121,7 @@ impl Shell {
         let viewport = ctx.content_rect();
         let width = viewport.width();
         let editor_wide = editor_panels::EditorPanels::wide(width, viewport.height());
-        self.header(ctx, width, editor_wide);
+        let header = self.header(ctx, width, editor_wide);
 
         egui::TopBottomPanel::bottom("status")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 4)))
@@ -163,23 +172,29 @@ impl Shell {
                 });
         }
 
-        egui::CentralPanel::default()
+        let workspace = egui::CentralPanel::default()
             .frame(theme::panel(ctx))
-            .show(ctx, |ui| match page {
-                Page::Editor => self.editor(ui),
-                _ => {
-                    ScrollArea::vertical()
-                        .id_salt(("workspace", page.title()))
-                        .show(ui, |ui| match page {
-                            Page::Examples => self.examples(ui),
-                            Page::Learn => self.learn(ui),
-                            Page::Debug => self.debug(ui),
-                            Page::Performance => self.performance(ui),
-                            Page::Settings => self.settings_page(ui),
-                            Page::Editor => unreachable!(),
-                        });
+            .show(ctx, |ui| {
+                let visible = ui.max_rect().intersect(ui.clip_rect());
+                match page {
+                    Page::Editor => self.editor(ui),
+                    _ => {
+                        ScrollArea::vertical()
+                            .id_salt(("workspace", page.title()))
+                            .show(ui, |ui| match page {
+                                Page::Examples => self.examples(ui),
+                                Page::Learn => self.learn(ui),
+                                Page::Debug => self.debug(ui),
+                                Page::Performance => self.performance(ui),
+                                Page::Settings => self.settings_page(ui),
+                                Page::Editor => unreachable!(),
+                            });
+                    }
                 }
-            });
+                visible
+            })
+            .inner;
+        self.layout = Some(LayoutMetrics { header, workspace });
         if page == Page::Editor && !editor_wide {
             self.panels.floating(ctx);
         }
@@ -188,28 +203,60 @@ impl Shell {
         }
     }
 
-    fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) {
+    fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) -> egui::Rect {
         egui::TopBottomPanel::top("navigation")
-            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(12, 6)))
+            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(20, 6)))
             .show(ctx, |ui| {
                 window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome);
                 ui.separator();
-                if width >= 1150.0 {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        self.utilities(ui, wide);
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            self.navigation(ui, false);
-                        });
-                    });
+
+                // A horizontal layout with unbounded available height centers
+                // its children in the entire window. Reserve the row first,
+                // then give each child a finite rectangle inside that row.
+                let available = ui.available_width();
+                if available >= 1100.0 {
+                    let (row, _) = ui.allocate_exact_size(
+                        egui::vec2(available, 46.0),
+                        egui::Sense::hover(),
+                    );
+                    let split = row.right() - 310.0;
+                    let nav_rect = egui::Rect::from_min_max(
+                        row.min,
+                        egui::pos2(split - 10.0, row.bottom()),
+                    );
+                    let tools_rect = egui::Rect::from_min_max(
+                        egui::pos2(split, row.top()),
+                        row.max,
+                    );
+                    let mut nav = ui.new_child(
+                        egui::UiBuilder::new()
+                            .id_salt("primary_navigation")
+                            .max_rect(nav_rect)
+                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    );
+                    nav.shrink_clip_rect(nav_rect);
+                    self.navigation(&mut nav, false);
+                    let mut tools = ui.new_child(
+                        egui::UiBuilder::new()
+                            .id_salt("header_utilities")
+                            .max_rect(tools_rect)
+                            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                    );
+                    tools.shrink_clip_rect(tools_rect);
+                    self.utilities(&mut tools, wide);
                 } else {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        self.utilities(ui, wide);
-                    });
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(available, 44.0),
+                        egui::Layout::right_to_left(egui::Align::Center),
+                        |ui| self.utilities(ui, wide),
+                    );
                     ui.horizontal_wrapped(|ui| self.navigation(ui, true));
                 }
                 ui.separator();
                 ui.horizontal_wrapped(|ui| self.context_menu(ui, width));
-            });
+            })
+            .response
+            .rect
     }
 
     fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
@@ -232,7 +279,7 @@ impl Shell {
         {
             self.state.select_page(Page::Settings);
         }
-        ui.menu_button("Vue ▾", |ui| {
+        theme::dropdown(ui, "Vue", |ui| {
             if ui.button("Plein écran / fenêtré").clicked() {
                 window_chrome::fullscreen(ui);
                 ui.close();
@@ -246,7 +293,7 @@ impl Shell {
             }
         });
         if self.state.page == Page::Editor {
-            ui.menu_button("Fenêtres ▾", |ui| self.panels.toolbar(ui, wide));
+            theme::dropdown(ui, "Fenêtres", |ui| self.panels.toolbar(ui, wide));
         }
     }
 
@@ -256,12 +303,12 @@ impl Shell {
         ui.spacing_mut().item_spacing.x = 12.0;
         match self.state.page {
             Page::Editor => {
-                ui.menu_button("Projet ▾", |ui| {
+                theme::dropdown(ui, "Projet", |ui| {
                     dev_row(ui, "Nouveau projet", "Format de projet à définir");
                     dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
                     dev_row(ui, "Projets récents", "Historique non implémenté");
                 });
-                ui.menu_button("Scène ▾", |ui| {
+                theme::dropdown(ui, "Scène", |ui| {
                     dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
                     dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
                     dev_row(ui, "Transformations", "Pas encore de scène");
@@ -270,7 +317,7 @@ impl Shell {
                 });
             }
             Page::Examples if width < 1000.0 => {
-                ui.menu_button(format!("{} ▾", self.state.example.title()), |ui| {
+                theme::dropdown(ui, self.state.example.title(), |ui| {
                     for example in Example::ALL {
                         if ui
                             .selectable_label(self.state.example == example, example.title())
@@ -283,7 +330,7 @@ impl Shell {
                 });
             }
             Page::Examples => {
-                ui.menu_button("Ressources ▾", |ui| {
+                theme::dropdown(ui, "Ressources", |ui| {
                     if ui.button("Comprendre le rendu").clicked() {
                         self.state.select_page(Page::Learn);
                         ui.close();
@@ -291,7 +338,7 @@ impl Shell {
                 });
             }
             Page::Learn => {
-                ui.menu_button("Laboratoire ▾", |ui| {
+                theme::dropdown(ui, "Laboratoire", |ui| {
                     if ui.button("Ouvrir les exemples").clicked() {
                         self.state.select_page(Page::Examples);
                         ui.close();
@@ -299,13 +346,14 @@ impl Shell {
                 });
             }
             Page::Debug => {
-                ui.menu_button("Outils de diagnostic ▾", |ui| {
+                theme::dropdown(ui, "Outils de diagnostic", |ui| {
                     self.diagnostic_actions(ui);
                 });
             }
             Page::Performance => {
-                ui.menu_button(
-                    format!("Charge : {} ▾", model::STRESS_NAMES[self.stress_index]),
+                theme::dropdown(
+                    ui,
+                    &format!("Charge : {}", model::STRESS_NAMES[self.stress_index]),
                     |ui| {
                         for (i, name) in model::STRESS_NAMES.iter().enumerate() {
                             if ui

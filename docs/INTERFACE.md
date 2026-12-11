@@ -36,3 +36,7 @@ La deuxième ligne contient Éditeur, Exemples, Apprendre, Debug et Performances
 ### Identité visuelle
 
 Le logo `assets/branding/asterive.png` provient de la maquette d'interface Asterive approuvée le 11 décembre 2026. Le symbole A bleu avec arc orbital a été extrait de l'image générée dans la conversation, le fond sombre rendu transparent et les couleurs quantifiées. L'image de 64 × 64 est réutilisée dans l'en-tête et l'icône de fenêtre. Ce petit bitmap reprend le logo de référence, avec les limites de résolution de l'image source ; une version vectorielle haute définition pourra être créée ultérieurement si nécessaire.
+
+### Correction de disposition du bandeau
+
+Les lignes de navigation ont une hauteur réservée : 46 points pour la ligne commune en mode large, 44 points pour les outils en mode compact. Les deux zones de la ligne large ne partagent pas la hauteur du viewport. Le bandeau reste au-dessus de l'éditeur et les trois panneaux de travail demeurent accessibles. Les flèches des sous-menus sont dessinées avec des traits pour éviter les glyphes manquants.
