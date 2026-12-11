@@ -1,0 +1,72 @@
+# Architecture proposée
+
+Statut : proposition de démarrage, non implémentée. Aucune version de bibliothèque n'est figée avant A00.
+
+## 1. Choix de pile
+
+| Piste | Avantage | Coût / risque |
+|---|---|---|
+| Rust + wgpu + winit | Contrôle du pipeline, API portable, architecture indépendante d'un moteur de jeu complet | Plus de travail sur la scène, les ressources et les outils |
+| Rust + Bevy | ECS, scène, rendu, interface et intégration déjà disponibles | Dépendance à ses conventions et évolutions ; moins de contrôle direct |
+| API natives par plateforme | Contrôle maximal | Duplication, complexité et coût de maintenance trop élevés au démarrage |
+
+Recommandation provisoire : wgpu + winit pour un moteur graphique indépendant. Comparer un petit prototype et vérifier les versions, plateformes, capacités GPU et licences actuelles avant de figer les dépendances. Une interface légère, par exemple egui, est candidate ; ne pas ajouter de couche sans utilité démontrée.
+
+## 2. Organisation logique cible
+
+Commencer par un seul paquet Cargo avec des modules. Créer un workspace uniquement lorsqu'une séparation apporte un bénéfice réel (noyau sans GPU, bibliothèque réutilisée, launcher distinct).
+
+```text
+src/
+  main.rs             # Lanceur de référence
+  lib.rs              # Interfaces communes
+  core/               # Temps, types, mathématiques, cycle de vie
+  rendering/          # Device, surface, pipelines, passes, ressources
+  scene/              # Géométrie et transformations
+  camera/             # Projection, mouvement, entrées abstraites
+  materials/          # Matériaux, textures
+  lighting/           # Lumières simples
+  settings/           # Configuration, validation, persistance
+  diagnostics/        # Mesures et rapports
+  platform/           # Fenêtre, clavier, souris, tactile, cycle de vie
+  ui/                 # Menu de réglages, indépendant du renderer
+shaders/
+assets/
+examples/
+tests/
+benchmarks/
+docs/
+.github/workflows/
+```
+
+Ces dossiers sont un plan de structure, pas des modules déjà disponibles. Ne créer que ceux utiles à l'étape active.
+
+## 3. Paramètres
+
+Une configuration typée est l'unique source de vérité. Distinguer réglages demandés, réglages effectifs et capacités détectées. Les réglages non supportés sont désactivés ou refusés avec motif, jamais silencieusement simulés. Les valeurs sont validées avant application, et enregistrées localement dans un format versionné. Les réglages incompatibles peuvent demander une reconstruction de surface ou un redémarrage explicite ; l'échec conserve la configuration précédente.
+
+| Catégorie | Initial | Évolution |
+|---|---|---|
+| Affichage | Résolution, mode fenêtre, VSync, limite FPS | Échelle de rendu, HDR si disponible |
+| Caméra | FOV, sensibilité, vitesse, lissage | Commandes tactiles, manette |
+| Qualité | Filtrage texture, MSAA si supporté | Ombres, bloom, post-traitement, LOD |
+| Diagnostic | HUD activable, export JSON | Temps GPU, VRAM, captures et traces |
+
+Prévoir profils Bas, Moyen, Élevé et Personnalisé. Aucun profil ne doit afficher un réglage décoratif qui n'a aucun effet. Les réglages encore indisponibles restent dans la roadmap.
+
+## 4. Boucle et ressources
+
+- Temps réel mesuré séparément du temps de simulation ; ne pas simuler un nombre fixe d'images par seconde pour le HUD.
+- Entrées normalisées indépendantes du framerate, déplacement stable, comportement défini en cas de perte de focus.
+- Rendu et mise à jour distincts, synchronisation claire des tâches, files bornées. Pas de blocage CPU/GPU volontaire à chaque image.
+- Ressources réutilisables, durée de vie explicite, reconstruction limitée aux changements réellement nécessaires.
+- Gestion de redimensionnement, minimisation, perte de surface/device et restauration ; pas de panic évitable lors d'un événement système normal.
+- Logique locale et données sans dépendance au GPU si possible. Coordonnées et référentiels doivent pouvoir évoluer sans imposer des planètes au socle.
+
+## 5. Portabilité
+
+La couche plateforme isole les événements de fenêtre et d'entrée ; le renderer vérifie les fonctionnalités et limites du GPU, sans supposer un backend unique. Windows et Linux sont les premières cibles testées. Android nécessite une intégration native, une gestion du cycle de vie, des entrées tactiles et des budgets thermiques/mémoire spécifiques. Aucune prise en charge Android n'est acquise par la seule utilisation de Rust.
+
+## 6. Décisions A00
+
+Documenter sous `docs/decisions/` la pile choisie, les versions compatibles, le contrat de rendu, les cibles matérielles et les compromis de licence. Les décisions importantes et difficiles à inverser exigent validation. Ne pas surarchitecturer le projet avant le premier rendu.

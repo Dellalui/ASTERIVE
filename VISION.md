@@ -1,0 +1,30 @@
+# Asterive — Vision
+
+## Mission
+
+Construire un moteur graphique 3D générique en Rust, capable de produire des scènes temps réel stables, mesurables et configurables. La priorité est la qualité du socle, pas l'accumulation de fonctionnalités visibles.
+
+## Identité du projet
+
+- Nom : Asterive Engine.
+- Dépôt cible : `Dellalui/ASTERIVE`, indépendant de Brume.
+- Langage : Rust natif ; shaders WGSL si la pile wgpu est retenue.
+- Public cible initial : développeur du moteur et utilisateurs techniques ; futur moteur de jeu généraliste.
+- Langue de documentation : français. Identifiants de code et interfaces techniques en anglais, sauf justification.
+
+## Principes
+
+1. Commencer petit : une fenêtre, une scène de référence, une caméra et des réglages réels.
+2. Séparer logique de scène, ressources, rendu, entrées, interface et plateforme. Un seul noyau, plusieurs applications cibles.
+3. Privilégier la simplicité et les bibliothèques éprouvées, sans réécrire gratuitement les couches bas niveau.
+4. Concevoir pour les plateformes modestes : travail GPU/CPU borné, ressources libérées, budgets explicites.
+5. Traiter le rythme d'image comme un objectif distinct des FPS moyens. Ne pas déduire la fluidité du seul compteur FPS.
+6. Conserver des comportements déterministes et des paramètres versionnés. Chaque optimisation doit pouvoir être comparée et désactivée lorsque pertinent.
+
+## Hors périmètre initial
+
+Aucun système JDR, inventaire, combat, PNJ, réseau, éditeur complet, construction, destruction, génération de planètes, physique avancée ou serveur. Ces chantiers n'entrent dans la roadmap que sur demande explicite, après validation du socle graphique. Asterive ne dépend pas de Brume et ne réutilise pas automatiquement ses sources ou ses assets.
+
+## Cibles de qualité (non mesurées)
+
+Objectif initial : 60 FPS stables sur une configuration PC de référence à définir, et mémoire résidente du processus inférieure à 2 Gio sur la scène standard après chargement. Les cibles doivent être interprétées avec résolution, GPU, pilote, paramètres, durée et périmètre mémoire documentés. Android aura ses propres budgets et tests thermiques.
