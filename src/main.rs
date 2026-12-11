@@ -234,4 +234,73 @@ mod tests {
             }
         }
     }
+    fn collect_text(shape: &egui::epaint::Shape, labels: &mut Vec<String>) {
+        match shape {
+            egui::epaint::Shape::Text(text) => labels.push(text.galley.text().to_owned()),
+            egui::epaint::Shape::Vec(children) => {
+                for child in children {
+                    collect_text(child, labels);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn workspace_controls_do_not_leak_into_other_pages() {
+        for size in [[1440.0, 900.0], [800.0, 640.0]] {
+            for page in Page::ALL {
+                let ctx = egui::Context::default();
+                let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+                shell.state.select_page(page);
+                let mut labels = Vec::new();
+                // Let the layout settle before reading the actual painted text.
+                for _ in 0..3 {
+                    let output = ctx.run(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                            ..Default::default()
+                        },
+                        |ctx| shell.draw(ctx),
+                    );
+                    labels.clear();
+                    for shape in &output.shapes {
+                        collect_text(&shape.shape, &mut labels);
+                    }
+                }
+                let count = |label: &str| labels.iter().filter(|s| s.as_str() == label).count();
+                assert_eq!(
+                    count("Préférences actives"),
+                    (page == Page::Settings) as usize,
+                    "{page:?} {size:?}"
+                );
+                assert_eq!(
+                    count("Exemples prêts à l'emploi"),
+                    (page == Page::Examples && size[0] >= 1000.0) as usize,
+                    "{page:?} {size:?}"
+                );
+                assert_eq!(
+                    count("Laboratoire d'exemples"),
+                    (page == Page::Examples) as usize,
+                    "{page:?} {size:?}"
+                );
+                assert_eq!(
+                    count("Journal de l'éditeur"),
+                    (page == Page::Editor) as usize,
+                    "{page:?} {size:?}"
+                );
+                assert_eq!(
+                    count("Console"),
+                    (page == Page::Debug) as usize,
+                    "{page:?} {size:?}"
+                );
+                assert_eq!(
+                    count("Stress de l'interface"),
+                    (page == Page::Performance) as usize,
+                    "{page:?} {size:?}"
+                );
+            }
+        }
+    }
+
 }

@@ -150,79 +150,40 @@ impl Shell {
                 });
             });
 
-        if self.state.effective.console {
-            egui::TopBottomPanel::bottom("console")
-                .frame(theme::panel(ctx))
-                .resizable(true)
-                .default_height(if width < 1000.0 { 145.0 } else { 205.0 })
-                .min_height(100.0)
-                .max_height(if width < 1000.0 { 160.0 } else { 285.0 })
-                .show(ctx, |ui| self.console(ui));
+        // Each workspace owns its controls. Never mount global settings or
+        // the example catalogue alongside an unrelated page.
+        let page = self.state.page;
+        let catalog_sidebar = page == Page::Examples && width >= 1000.0;
+        if page == Page::Editor && self.state.effective.console {
+            egui::TopBottomPanel::bottom("editor_journal")
+                .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 5)))
+                .show(ctx, |ui| self.editor_journal(ui));
         }
-
-        // At smaller logical widths, the catalog and preferences remain
-        // reachable through their dedicated pages without crowding the view.
-        if width >= 1000.0 {
-            egui::SidePanel::left("project")
+        if catalog_sidebar {
+            egui::SidePanel::left("examples_catalog")
                 .frame(theme::panel(ctx))
                 .resizable(true)
-                .default_width(260.0)
-                .min_width(220.0)
-                .max_width(305.0)
+                .default_width(300.0)
+                .min_width(240.0)
+                .max_width(360.0)
                 .show(ctx, |ui| {
                     ScrollArea::vertical()
-                        .id_salt("left_scroll")
-                        .show(ui, |ui| self.sidebar(ui));
-                });
-        }
-        if width >= 1240.0 && self.state.page != Page::Settings {
-            egui::SidePanel::right("parameters")
-                .frame(theme::panel(ctx))
-                .resizable(true)
-                .default_width(330.0)
-                .min_width(280.0)
-                .max_width(375.0)
-                .show(ctx, |ui| {
-                    ScrollArea::vertical().id_salt("right_scroll").show(ui, |ui| {
-                        ui.heading("Paramètres");
-                        ui.small("Réglages disponibles et futurs");
-                        ui.separator();
-                        self.preferences(ui);
-                        engine_settings(ui);
-                        if self.state.effective.help {
-                            theme::card(ui, false).show(ui, |ui| {
-                                ui.set_min_width(ui.available_width());
-                                ui.label(RichText::new("À retenir").color(CYAN).strong());
-                                ui.label("Les options rouges ne sont pas encore reliées à un moteur. Les préférences d'interface, elles, sont fonctionnelles.");
-                            });
-                        }
-                    });
+                        .id_salt("examples_catalog_scroll")
+                        .show(ui, |ui| self.catalogue(ui));
                 });
         }
 
         egui::CentralPanel::default().frame(theme::panel(ctx)).show(ctx, |ui| {
-            match self.state.page {
+            match page {
                 Page::Editor => self.editor(ui),
-                page => {
-                    ScrollArea::vertical().id_salt("central_scroll").show(ui, |ui| {
+                _ => {
+                    ScrollArea::vertical().id_salt(("workspace", page.title())).show(ui, |ui| {
                         match page {
-                            Page::Examples => self.examples(ui),
+                            Page::Examples => self.examples(ui, !catalog_sidebar),
                             Page::Learn => self.learn(ui),
                             Page::Debug => self.debug(ui),
                             Page::Performance => self.performance(ui),
-                            Page::Settings => {
-                                ui.heading("Réglages de l'application");
-                                ui.label("Préférences réelles de cette interface. Les paramètres du futur renderer sont séparés.");
-                                ui.separator();
-                                self.preferences(ui);
-                                ui.separator();
-                                if ui.button("Basculer plein écran / fenêtré").clicked() {
-                                    let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
-                                }
-                                ui.separator();
-                                engine_settings(ui);
-                            }
+                            Page::Settings => self.settings_page(ui, ctx),
                             Page::Editor => unreachable!(),
                         }
                     });
@@ -231,19 +192,35 @@ impl Shell {
         });
     }
 
-    fn sidebar(&mut self, ui: &mut egui::Ui) {
-        theme::card(ui, false).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.heading("Projet");
-            dev_row(ui, "Nouveau projet", "Format de projet à définir");
-            dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
-            dev_row(ui, "Projets récents", "Historique non implémenté");
+    fn editor_journal(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Journal de l'éditeur");
+            ui.separator();
+            let latest = self.state.diagnostics.iter().rev().find(|item| !item.example);
+            if let Some(item) = latest {
+                let color = match item.severity {
+                    Severity::Info => CYAN,
+                    Severity::Warning => AMBER,
+                    Severity::Error => RED,
+                };
+                ui.colored_label(
+                    color,
+                    format!("[{}] {}", item.severity.label(), item.title),
+                );
+            } else {
+                ui.small("Aucun événement réel");
+            }
+            if ui.button("Ouvrir Debug").clicked() {
+                self.state.select_page(Page::Debug);
+            }
         });
-        ui.add_space(5.0);
+    }
+
+    fn catalogue(&mut self, ui: &mut egui::Ui) {
         ui.heading("Exemples prêts à l'emploi");
         ui.small("Schémas et futurs modules");
         for example in Example::ALL {
-            let selected = self.state.example == example && self.state.page == Page::Examples;
+            let selected = self.state.example == example;
             theme::card(ui, selected).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.horizontal(|ui| {
@@ -267,19 +244,44 @@ impl Shell {
                 });
             });
         }
-        if self.state.effective.help {
-            ui.add_space(5.0);
-            theme::card(ui, false).show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.label(RichText::new("Découvrir Asterive").color(AMBER).strong());
-                ui.label(
-                    "Les exemples permettent de comprendre les effets avant de les implémenter.",
-                );
-                if ui.add(theme::primary("Ouvrir le guide")).clicked() {
-                    self.state.select_page(Page::Learn);
-                }
+    }
+
+    fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.heading("Réglages de l'application");
+        ui.label("Un seul endroit pour les préférences générales et les paramètres du moteur.");
+        ui.separator();
+        if ui.available_width() >= 850.0 {
+            ui.columns(2, |columns| {
+                self.application_settings(&mut columns[0], ctx);
+                Self::renderer_settings(&mut columns[1]);
             });
+        } else {
+            self.application_settings(ui, ctx);
+            ui.separator();
+            Self::renderer_settings(ui);
         }
+    }
+
+    fn application_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.heading("Application");
+        self.preferences(ui);
+        theme::card(ui, false).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.strong("Fenêtre");
+            if ui.button("Basculer plein écran / fenêtré").clicked() {
+                let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
+            }
+        });
+        if self.state.effective.help {
+            ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
+        }
+    }
+
+    fn renderer_settings(ui: &mut egui::Ui) {
+        ui.heading("Moteur graphique");
+        ui.label("Les paramètres du renderer sont encore indisponibles.");
+        engine_settings(ui);
     }
 
     fn editor(&mut self, ui: &mut egui::Ui) {
@@ -287,6 +289,11 @@ impl Shell {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.heading("Atelier");
+                ui.menu_button("Projet", |ui| {
+                    dev_row(ui, "Nouveau projet", "Format de projet à définir");
+                    dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
+                    dev_row(ui, "Projets récents", "Historique non implémenté");
+                });
                 ui.separator();
                 dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
                 dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
@@ -299,29 +306,31 @@ impl Shell {
                     self.state.effective.grid = grid;
                     self.state.draft.grid = grid;
                 }
-                if ui.add(theme::primary("Ouvrir un exemple")).clicked() {
-                    self.state.select_page(Page::Examples);
+                if self.state.effective.help {
+                    ui.small("La grille sert uniquement de repère visuel.");
                 }
             });
         });
         diagrams::viewport(ui, self.state.effective.grid);
     }
 
-    fn examples(&mut self, ui: &mut egui::Ui) {
+    fn examples(&mut self, ui: &mut egui::Ui, compact: bool) {
         ui.heading("Laboratoire d'exemples");
         ui.label("Manipuler un schéma, comprendre le principe, puis construire la version 3D.");
-        egui::ComboBox::from_id_salt("example_select")
-            .selected_text(self.state.example.title())
-            .show_ui(ui, |ui| {
-                for example in Example::ALL {
-                    if ui
-                        .selectable_label(self.state.example == example, example.title())
-                        .clicked()
-                    {
-                        self.state.select_example(example);
+        if compact {
+            egui::ComboBox::from_id_salt("example_select")
+                .selected_text(self.state.example.title())
+                .show_ui(ui, |ui| {
+                    for example in Example::ALL {
+                        if ui
+                            .selectable_label(self.state.example == example, example.title())
+                            .clicked()
+                        {
+                            self.state.select_example(example);
+                        }
                     }
-                }
-            });
+                });
+        }
         ui.separator();
         let example = self.state.example;
         ui.heading(example.title());
@@ -351,8 +360,13 @@ impl Shell {
                 _ => {}
             }
             diagrams::show(ui, example, self.state.demo_angle, self.state.demo_strength);
-        } else if example == Example::Stress {
-            self.stress_controls(ui);
+        } else if example == Example::Stress
+            && ui.button("Ouvrir le stress dans Performances").clicked()
+        {
+            self.state.select_page(Page::Performance);
+        }
+        if self.state.effective.help {
+            ui.small("Les fiches de l'espace Apprendre expliquent ces principes.");
         }
         ui.add_space(8.0);
         dev_panel(
@@ -401,7 +415,7 @@ impl Shell {
                     );
                     ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
                     ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
-                    ui.checkbox(&mut self.state.draft.console, "Console visible");
+                    ui.checkbox(&mut self.state.draft.console, "Journal dans l'éditeur");
                     ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
                     if self.state.draft != self.state.effective {
                         ui.colored_label(AMBER, "Modifications non appliquées");
@@ -470,15 +484,10 @@ impl Shell {
             if ui.button("Exporter le diagnostic").clicked() {
                 self.export();
             }
-            if ui.button("Vider le journal").clicked() {
-                self.state.clear();
-            }
         });
         ui.label(format!("Erreurs réelles : {}", self.state.real_errors()));
         ui.separator();
-        self.detail(ui);
-        ui.separator();
-        self.stress_controls(ui);
+        self.console(ui);
         ui.separator();
         dev_panel(
             ui,
@@ -581,7 +590,7 @@ impl Shell {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new("Événements").strong());
                 ui.separator();
-                ScrollArea::vertical().id_salt("log_rows").show(ui, |ui| {
+                ScrollArea::vertical().id_salt("log_rows").max_height(240.0).show(ui, |ui| {
                     for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
                         if self.filter.is_some_and(|s| s != item.severity) {
                             continue;
@@ -613,6 +622,7 @@ impl Shell {
                 ui.set_min_width(ui.available_width());
                 ScrollArea::vertical()
                     .id_salt("log_detail")
+                    .max_height(240.0)
                     .show(ui, |ui| self.detail(ui));
             });
         });

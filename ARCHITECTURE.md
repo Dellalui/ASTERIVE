@@ -74,3 +74,7 @@ Documenter sous `docs/decisions/` la pile choisie, les versions compatibles, le 
 ### Présentation de l'interface
 
 `src/ui/theme.rs` centralise palette, typographie, boutons, cartes, vignettes et logo. La texture du logo est créée une fois par instance de l'interface et réutilisée ; la même image intégrée sert d'icône de fenêtre. La présentation est séparée des données d'état. Aucun changement de pile graphique, de dépendance ou de format de préférences.
+
+### Espaces spécialisés
+
+La navigation sélectionne un espace propriétaire des outils : Éditeur (vue de scène, menu Projet et journal succinct optionnel), Exemples (catalogue latéral ou sélecteur compact), Apprendre (fiches et liens vers Exemples), Debug (console filtrable, détails et export), Performances (stress et mesures), Réglages (préférences et paramètres moteur). Aucun panneau de réglages global n'est monté en dehors de Réglages ; aucun catalogue latéral hors Exemples. L'état et la persistance restent partagés, sans duplication de contrôles ni nouveau format de données.

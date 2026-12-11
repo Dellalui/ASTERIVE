@@ -13,7 +13,13 @@
 
 Tout élément moteur non disponible est signalé par EN DEV rouge. Les valeurs d'interface sont distinctes des réglages moteur. Les commandes de préférences modifient un brouillon ; appliquer le rend effectif, annuler revient à l'effectif, défaut prépare les valeurs initiales et enregistrer persiste l'effectif. La grille de l'atelier agit immédiatement sur la grille 2D. Un fichier invalide déclenche un diagnostic et restaure des valeurs sûres. Aucun diagnostic pédagogique n'augmente le compteur d'erreurs réelles. Le plein écran agit sur la fenêtre native ; les fonctions graphiques non réalisées ne disposent pas de faux curseurs.
 
-Le panneau gauche apparaît à partir de 1000 points de largeur logique et le panneau droit à partir de 1240 points, sauf dans la page Réglages où il serait redondant. Les six espaces restent accessibles depuis la navigation. Les panneaux sont redimensionnables, et la console se compacte à petite largeur. Le style bleu/cyan, la typographie de 15 points pour le texte courant, les onglets illustrés et les cartes sont centralisés dans `src/ui/theme.rs`. Les états EN DEV restent visibles et les commandes indisponibles ne peuvent pas être exécutées. Les vignettes sont des schémas pédagogiques ou des symboles ; aucun paysage ni aucune statistique fictive n'est affiché.
+### Espaces sans doublons
+
+L'Éditeur n'a plus de panneau de catalogue ou de réglages permanent : la scène occupe toute la largeur, Projet est un menu de la barre d'outils et la grille reste une commande de vue. Le journal succinct optionnel n'affiche que le dernier événement réel et renvoie vers Debug. Le réglage existant console commande ce journal ; Debug reste accessible même si ce réglage est désactivé.
+
+Le catalogue illustré appartient uniquement à Exemples. À partir de 1000 points logiques, il est dans un panneau gauche redimensionnable ; en dessous, un sélecteur compact le remplace. Apprendre contient les fiches et des liens ouvrant Exemples, pas un deuxième laboratoire. Debug contient la console complète, les filtres et les explications. Performances contient les cinq charges de stress ; l'exemple Stress renvoie vers cet espace. Réglages est l'unique propriétaire des préférences générales et des paramètres moteur, avec deux colonnes au-delà de 850 points disponibles et une colonne en dessous.
+
+Le style bleu/cyan, le logo et les textes EN DEV sont conservés. Le renderer 3D reste indisponible.
 
 ### Identité visuelle
 

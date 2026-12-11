@@ -8,7 +8,7 @@ Asterive est un nouveau projet indépendant de Brume. Son premier objectif est d
 
 ## Interface actuelle
 
-Le style reprend la maquette approuvée : logo bleu avec arc orbital extrait du visuel d'origine, onglets, cartes illustrées et console structurée. Les vignettes sont des schémas, pas des captures d'un moteur 3D. Panneaux adaptatifs et typographie agrandie pour une meilleure lisibilité.
+Le style reprend la maquette approuvée : logo bleu avec arc orbital extrait du visuel d'origine, onglets, cartes illustrées et console structurée. Les vignettes sont des schémas, pas des captures d'un moteur 3D. Panneaux adaptatifs et typographie agrandie pour une meilleure lisibilité. Chaque espace ne contient que ses propres outils : l'Éditeur réserve la place à la scène, le catalogue est exclusif à Exemples et les préférences générales sont exclusives à Réglages.
 
 Six espaces en français : Éditeur, Exemples, Apprendre, Debug, Performances et Réglages. La scène est vide ; une grille 2D peut être affichée. Les fonctionnalités non implémentées portent un indicateur rouge **EN DEV** et les commandes moteur ne sont pas actives. Les trois schémas interactifs (projection d'un cube, incidence lumineuse, halo) sont pédagogiques, pas des rendus de scène. Le catalogue prépare aussi terrain/LOD, atmosphère, particules et stress. Les diagnostics réels et les exemples d'erreurs sont séparés.
 

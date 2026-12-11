@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié — organisation des espaces
+
+- Éditeur dégagé, menu Projet contextuel et journal compact optionnel.
+- Catalogue exclusif à Exemples, préférences et paramètres exclusifs à Réglages.
+- Console détaillée dans Debug, stress centralisé dans Performances.
+- Test de non-régression des contrôles rendus par page.
+
 ## Non publié — harmonisation visuelle
 
 - Logo de la maquette, intégré à l'en-tête et à l'icône de fenêtre.
