@@ -381,10 +381,30 @@ mod tests {
                 for shape in &output.shapes {
                     collect_visible_text(&shape.shape, shape.clip_rect, &mut visible);
                 }
-                for label in ["Éditeur", "Exemples", "Apprendre", "Debug", "Performances"] {
+                let mut header_labels = Vec::new();
+                for shape in &output.shapes {
+                    collect_visible_text(
+                        &shape.shape,
+                        shape.clip_rect.intersect(layout.header),
+                        &mut header_labels,
+                    );
+                }
+                for label in ["Éditeur", "Apprendre", "Diagnostic"] {
                     assert!(
-                        visible.iter().any(|text| text == label),
+                        header_labels.iter().any(|text| text == label),
                         "Hidden {label}, {page:?} {size:?} {scale}%"
+                    );
+                }
+                for (title, owner) in [
+                    ("Guide", asterive::model::Workspace::Learn),
+                    ("Exemples", asterive::model::Workspace::Learn),
+                    ("Debug", asterive::model::Workspace::Diagnostic),
+                    ("Performances", asterive::model::Workspace::Diagnostic),
+                ] {
+                    assert_eq!(
+                        header_labels.iter().any(|text| text == title),
+                        page.workspace() == Some(owner),
+                        "Related tab {title}: {page:?} {size:?} {scale}%"
                     );
                 }
                 if page == Page::Editor {
@@ -567,6 +587,14 @@ mod tests {
         );
     }
     fn menu_target(output: &egui::FullOutput, label: &str) -> Pos2 {
+        header_menu_target(output, Rect::EVERYTHING, label)
+    }
+
+    fn header_menu_target(
+        output: &egui::FullOutput,
+        header: Rect,
+        label: &str,
+    ) -> Pos2 {
         fn target(shape: &egui::epaint::Shape, clip: Rect, label: &str) -> Option<Pos2> {
             match shape {
                 egui::epaint::Shape::Text(text) if text.galley.text().trim() == label => {
@@ -586,7 +614,7 @@ mod tests {
             .shapes
             .iter()
             .rev()
-            .find_map(|shape| target(&shape.shape, shape.clip_rect, label))
+            .find_map(|shape| target(&shape.shape, shape.clip_rect.intersect(header), label))
             .unwrap_or_else(|| panic!("Missing visible menu target: {label}"))
     }
 
@@ -640,9 +668,9 @@ mod tests {
                 "Menu click initiated native drag: {label}"
             );
         }
-        // The popup has an initial sizing pass and a time-based fade.
-        // Advance the same UI for a full animation at the default test dt.
-        for _ in 0..12 {
+        // The popup has an initial sizing pass and a 60 ms reveal.
+        // Allow six frames at the default test dt, including hit-test refresh.
+        for _ in 0..6 {
             let _ = menu_frame(ctx, shell, Vec::new());
         }
         menu_frame(ctx, shell, Vec::new())
@@ -654,17 +682,34 @@ mod tests {
         let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let mut output = menu_frame(&ctx, &mut shell, Vec::new());
-        for (page, action) in [
-            (Page::Examples, "Ouvrir le laboratoire"),
-            (Page::Learn, "Ouvrir le guide"),
-            (Page::Debug, "Ouvrir le diagnostic"),
-            (Page::Performance, "Ouvrir les performances"),
-            (Page::Editor, "Ouvrir l'éditeur"),
+        for (group, page, action) in [
+            ("Apprendre", Page::Examples, "Exemples"),
+            ("Diagnostic", Page::Performance, "Performances"),
+            ("Apprendre", Page::Learn, "Guide"),
+            ("Diagnostic", Page::Debug, "Console et debug"),
         ] {
-            output = menu_click(&ctx, &mut shell, &output, page.title());
+            output = menu_click(&ctx, &mut shell, &output, group);
             output = menu_click(&ctx, &mut shell, &output, action);
             assert_eq!(shell.state.page, page);
         }
+        // Related pages are accessible directly, without opening another popup.
+        let pos = header_menu_target(
+            &output,
+            shell.layout.expect("layout").header,
+            "Performances",
+        );
+        output = menu_click_at(&ctx, &mut shell, pos, "Performances");
+        assert_eq!(shell.state.page, Page::Performance);
+        output = menu_click(&ctx, &mut shell, &output, "Debug");
+        assert_eq!(shell.state.page, Page::Debug);
+        output = menu_click(&ctx, &mut shell, &output, "Apprendre");
+        output = menu_click(&ctx, &mut shell, &output, "Guide");
+        output = menu_click(&ctx, &mut shell, &output, "Exemples");
+        assert_eq!(shell.state.page, Page::Examples);
+        output = menu_click(&ctx, &mut shell, &output, "Guide");
+        assert_eq!(shell.state.page, Page::Learn);
+        let _ = menu_click(&ctx, &mut shell, &output, "Éditeur");
+        assert_eq!(shell.state.page, Page::Editor);
         let filter_pos = shell
             .layout
             .expect("editor layout")

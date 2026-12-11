@@ -1,5 +1,5 @@
 //! Shared visual system. UI-only styling; no 3D rendering or fake metrics.
-use asterive::{catalog::Example, model::Page, settings::Preferences};
+use asterive::{catalog::Example, settings::Preferences};
 use eframe::egui::{
     self, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, Sense, Stroke, StrokeKind,
     TextStyle, Vec2,
@@ -10,7 +10,8 @@ pub const BLUE: Color32 = Color32::from_rgb(13, 104, 151);
 pub const BORDER: Color32 = Color32::from_rgb(37, 52, 65);
 pub const PANEL: Color32 = Color32::from_rgb(13, 29, 43);
 pub const BASE: Color32 = Color32::from_rgb(7, 17, 26);
-const MENU_ANIMATION_SECONDS: f32 = 0.16;
+const MENU_ANIMATION_SECONDS: f32 = 0.06;
+const MENU_TRAVEL_POINTS: f32 = 3.0;
 
 pub fn icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../../assets/branding/asterive.png"))
@@ -322,7 +323,12 @@ fn flat_control(ui: &mut egui::Ui, size: Vec2, title: &str, selected: bool) -> e
     response
 }
 
-fn text_trigger(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Response {
+fn text_control(
+    ui: &mut egui::Ui,
+    title: &str,
+    selected: bool,
+    dropdown: bool,
+) -> egui::Response {
     let color = if selected {
         accent(ui)
     } else {
@@ -330,24 +336,34 @@ fn text_trigger(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Respons
     };
     let galley = ui
         .painter()
-        .layout_no_wrap(title.to_owned(), FontId::proportional(15.0), color);
-    // Explicit space for the disclosure icon, independent of trailing
-    // whitespace or the font's glyph metrics.
-    let response = flat_control(ui, Vec2::new(galley.size().x + 38.0, 32.0), title, false);
+        .layout_no_wrap(title.to_owned(), FontId::proportional(14.0), color);
+    // Only dropdowns reserve room for the disclosure arrow.
+    let extra = if dropdown { 30.0 } else { 16.0 };
+    let response = flat_control(ui, Vec2::new(galley.size().x + extra, 26.0), title, false);
     let r = response.rect;
     ui.painter().galley(
-        egui::pos2(r.left() + 9.0, r.center().y - galley.size().y * 0.5),
+        egui::pos2(r.left() + 8.0, r.center().y - galley.size().y * 0.5),
         galley,
         color,
     );
     response
 }
 
+fn text_trigger(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Response {
+    text_control(ui, title, selected, true)
+}
+
 fn menu_style(style: &mut egui::Style) {
     egui::containers::menu::menu_style(style);
-    style.spacing.button_padding = Vec2::new(10.0, 6.0);
-    style.spacing.item_spacing = Vec2::new(8.0, 4.0);
-    style.spacing.interact_size.y = 29.0;
+    style.spacing.button_padding = Vec2::new(8.0, 3.0);
+    style.spacing.item_spacing = Vec2::new(5.0, 2.0);
+    style.spacing.interact_size.y = 24.0;
+    style
+        .text_styles
+        .insert(TextStyle::Button, FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(TextStyle::Body, FontId::proportional(14.0));
     style.visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
     style.visuals.widgets.active.corner_radius = CornerRadius::same(5);
     style.visuals.widgets.open.corner_radius = CornerRadius::same(5);
@@ -359,7 +375,7 @@ fn elevator_geometry(rect: Rect, trigger: Rect, progress: f32) -> (Rect, Vec2) {
     let progress = progress.clamp(0.0, 1.0);
     let upwards = rect.center().y < trigger.center().y;
     let mut reveal = rect.expand2(Vec2::new(24.0, 0.0));
-    let travel = 8.0 * (1.0 - progress);
+    let travel = MENU_TRAVEL_POINTS * (1.0 - progress);
     if upwards {
         reveal.min.y = rect.bottom() - rect.height() * progress;
         (reveal, Vec2::new(0.0, travel))
@@ -419,12 +435,12 @@ fn show_menu(
             spread: 0,
             color: Color32::from_rgba_unmultiplied(0, 0, 0, 100),
         })
-        .inner_margin(Margin::same(7));
+        .inner_margin(Margin::same(5));
     // The native Area fade provides the eased progress and repaint requests.
     // Reuse it for the reveal, with no second clock or permanent render loop.
     let mut animation = None;
     let popup = egui::Popup::menu(response)
-        .gap(4.0)
+        .gap(2.0)
         .frame(frame)
         .style(menu_style)
         .close_behavior(if keep_open {
@@ -433,7 +449,7 @@ fn show_menu(
             egui::PopupCloseBehavior::CloseOnClick
         })
         .show(|ui| {
-            ui.set_min_width(224.0);
+            ui.set_min_width(188.0);
             let progress = if ui.is_sizing_pass() {
                 0.0
             } else {
@@ -468,7 +484,7 @@ fn chevron(ui: &egui::Ui, response: &egui::Response, open: bool) {
         MENU_ANIMATION_SECONDS,
     );
     let (sin, cos) = (progress * std::f32::consts::PI).sin_cos();
-    let center = response.rect.right_center() - egui::vec2(13.0, 0.0);
+    let center = response.rect.right_center() - egui::vec2(10.0, 0.0);
     let points = [(-3.5, -2.0), (0.0, 2.0), (3.5, -2.0)]
         .into_iter()
         .map(|(x, y)| center + Vec2::new(x * cos - y * sin, x * sin + y * cos))
@@ -488,24 +504,37 @@ pub fn dropdown(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui:
     chevron(ui, &response, open);
 }
 
+fn active_marker(ui: &egui::Ui, response: &egui::Response, selected: bool) {
+    let r = response.rect;
+    ui.painter().line_segment(
+        [
+            egui::pos2(r.left() + 8.0, r.bottom() - 2.0),
+            egui::pos2(r.right() - 8.0, r.bottom() - 2.0),
+        ],
+        Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, accent(ui)),
+    );
+}
+
+/// A single-destination workspace and the related-page tabs do not need a popup.
+pub fn navigation_link(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Response {
+    let response = text_control(ui, title, selected, false);
+    if selected {
+        active_marker(ui, &response, true);
+    }
+    response
+}
+
 pub fn navigation_menu(
     ui: &mut egui::Ui,
-    page: Page,
+    title: &str,
     selected: bool,
     contents: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
-    let response = text_trigger(ui, page.title(), selected);
+    let response = text_trigger(ui, title, selected);
     let open = show_menu(ui, &response, false, contents);
     chevron(ui, &response, open);
     if selected || open {
-        let r = response.rect;
-        ui.painter().line_segment(
-            [
-                egui::pos2(r.left() + 9.0, r.bottom() - 2.0),
-                egui::pos2(r.right() - 9.0, r.bottom() - 2.0),
-            ],
-            Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, accent(ui)),
-        );
+        active_marker(ui, &response, selected);
     }
     response
 }
@@ -689,9 +718,9 @@ mod tests {
         assert!(closed.is_none());
         egui::Popup::open_id(&ctx, id);
         let _ = render(0.01);
-        let early = render(0.03).1.expect("open popup");
-        let middle = render(0.09).1.expect("animating popup");
-        let end = render(0.30).1.expect("fully open popup");
+        let early = render(0.02).1.expect("open popup");
+        let middle = render(0.04).1.expect("animating popup");
+        let end = render(0.08).1.expect("fully open popup");
         assert!((0.0..1.0).contains(&early), "early={early}");
         assert!(
             middle > early && middle < 1.0,
@@ -702,7 +731,7 @@ mod tests {
         assert!(render(0.40).1.is_none());
         egui::Popup::open_id(&ctx, id);
         let _ = render(0.50);
-        let reopened = render(0.52).1.expect("reopened popup");
+        let reopened = render(0.51).1.expect("reopened popup");
         assert!(reopened < 1.0, "reopen should animate again: {reopened}");
     }
     #[test]
@@ -805,7 +834,9 @@ mod tests {
                     assert!(shift.y <= 0.0);
                 }
                 assert_eq!(shift.x, 0.0);
-                assert!((shift.y.abs() - 8.0 * (1.0 - progress)).abs() < 0.001);
+                assert!(
+                    (shift.y.abs() - MENU_TRAVEL_POINTS * (1.0 - progress)).abs() < 0.001
+                );
             }
         }
     }
@@ -859,7 +890,7 @@ mod tests {
         let (id, _, _) = render(0.0, Vec::new(), &mut hits);
         egui::Popup::open_id(&ctx, id);
         let _ = render(0.01, Vec::new(), &mut hits);
-        let (_, target, early) = render(0.03, Vec::new(), &mut hits);
+        let (_, target, early) = render(0.02, Vec::new(), &mut hits);
         let target = target.expect("menu has a final layout");
         let (early_clip, early_text) = early.expect("popup text is painted with a reveal clip");
         assert!(
@@ -875,11 +906,11 @@ mod tests {
             modifiers: egui::Modifiers::NONE,
         };
         let _ = render(
-            0.04,
+            0.025,
             vec![egui::Event::PointerMoved(pos), pointer(true)],
             &mut hits,
         );
-        let _ = render(0.05, vec![pointer(false)], &mut hits);
+        let _ = render(0.03, vec![pointer(false)], &mut hits);
         assert_eq!(hits, 0, "Hidden entries must not execute");
 
         // Test a fresh opening after the interrupted animation, then verify
@@ -888,25 +919,24 @@ mod tests {
         let _ = render(0.20, Vec::new(), &mut hits);
         egui::Popup::open_id(&ctx, id);
         let _ = render(0.30, Vec::new(), &mut hits);
-        let (_, _, early) = render(0.32, Vec::new(), &mut hits);
-        let (_, _, middle) = render(0.38, Vec::new(), &mut hits);
-        let (_, final_target, end) = render(0.60, Vec::new(), &mut hits);
+        let (_, _, early) = render(0.31, Vec::new(), &mut hits);
+        let (_, _, middle) = render(0.335, Vec::new(), &mut hits);
+        let (_, final_target, end) = render(0.37, Vec::new(), &mut hits);
         let (early_clip, early_text) = early.expect("reopened menu");
         let (middle_clip, _) = middle.expect("partially revealed menu");
         let (end_clip, end_text) = end.expect("fully revealed menu");
         assert!(middle_clip.bottom() > early_clip.bottom());
         assert!(end_clip.contains_rect(end_text));
-        assert!(end_text.top() > early_text.top() + 1.0);
+        assert!(end_text.top() > early_text.top() + 0.5);
         let final_target = final_target.expect("settled menu layout");
         assert!((final_target.center() - target.center()).length() < 2.0);
 
         let _ = render(
-            0.62,
+            0.39,
             vec![egui::Event::PointerMoved(pos), pointer(true)],
             &mut hits,
         );
-        let _ = render(0.63, vec![pointer(false)], &mut hits);
+        let _ = render(0.40, vec![pointer(false)], &mut hits);
         assert_eq!(hits, 1, "The revealed entry must be usable");
     }
-
 }

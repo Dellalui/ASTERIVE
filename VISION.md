@@ -23,7 +23,7 @@ Construire un moteur graphique 3D générique en Rust, capable de produire des s
 
 ## Expérience utilisateur
 
-Asterive doit être un atelier graphique pédagogique : une navigation simple, un laboratoire d'exemples, des paramètres progressifs et un diagnostic expliquant les problèmes et les corrections. Tout élément inachevé est explicitement marqué EN DEV en rouge. Une démonstration illustrative ne doit jamais être confondue avec un résultat du moteur. Une fonction générale a un espace de référence unique ; les autres pages ne la dupliquent pas. La vue de travail reste dégagée, avec uniquement des commandes contextuelles. Privilégier une identité sobre, des menus lisibles et des transitions courtes, sans effets spectaculaires ni animations permanentes.
+Asterive doit être un atelier graphique pédagogique : une navigation simple, un laboratoire d'exemples, des paramètres progressifs et un diagnostic expliquant les problèmes et les corrections. Tout élément inachevé est explicitement marqué EN DEV en rouge. Une démonstration illustrative ne doit jamais être confondue avec un résultat du moteur. Une fonction générale a un espace de référence unique ; les autres pages ne la dupliquent pas. Apprendre réunit guide et exemples ; Diagnostic réunit debug, console et performances. L'Éditeur reste un accès direct. La vue de travail reste dégagée, avec uniquement des commandes contextuelles. Privilégier une identité sobre, des menus lisibles et des transitions courtes, sans effets spectaculaires ni animations permanentes.
 
 ## Hors périmètre initial
 

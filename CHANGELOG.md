@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — navigation compacte et plus rapide
+
+- Déploiement des menus sur 60 ms au lieu de 160, glissement de trois points et marges réduites.
+- Éditeur direct ; Apprendre regroupe Guide et Exemples ; Diagnostic regroupe Debug et Performances.
+- Onglets contextuels directs, fonctions et six pages préservées, tests de navigation et d'animation adaptés.
+
 ## Non publié — effet ascenseur des menus
 
 - Déploiement vertical de 0 à 100 %, glissement de huit points et fondu sur 160 ms pour tous les menus utilisant le helper commun.

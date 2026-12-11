@@ -11,7 +11,42 @@ pub enum Page {
     Settings,
 }
 
+/// Top-level workspaces. Pages remain independent for rendering and tests,
+/// but related tools share a single navigation group.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Workspace {
+    Editor,
+    Learn,
+    Diagnostic,
+}
+
+impl Workspace {
+    pub const ALL: [Self; 3] = [Self::Editor, Self::Learn, Self::Diagnostic];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Editor => "Éditeur",
+            Self::Learn => "Apprendre",
+            Self::Diagnostic => "Diagnostic",
+        }
+    }
+
+    pub fn pages(self) -> &'static [Page] {
+        match self {
+            Self::Editor => &[Page::Editor],
+            Self::Learn => &[Page::Learn, Page::Examples],
+            Self::Diagnostic => &[Page::Debug, Page::Performance],
+        }
+    }
+}
+
 impl Page {
+    pub fn workspace(self) -> Option<Workspace> {
+        Workspace::ALL
+            .into_iter()
+            .find(|group| group.pages().contains(&self))
+    }
+
     pub const ALL: [Self; 6] = [
         Self::Editor,
         Self::Examples,
@@ -199,6 +234,23 @@ pub fn stress(transitions: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workspaces_partition_all_non_settings_pages() {
+        for page in Page::ALL {
+            let owners: Vec<_> = Workspace::ALL
+                .into_iter()
+                .filter(|group| group.pages().contains(&page))
+                .collect();
+            assert_eq!(owners.len(), usize::from(page != Page::Settings));
+            assert_eq!(page.workspace(), owners.first().copied());
+        }
+        assert_eq!(Workspace::Learn.pages(), &[Page::Learn, Page::Examples]);
+        assert_eq!(
+            Workspace::Diagnostic.pages(),
+            &[Page::Debug, Page::Performance]
+        );
+    }
 
     #[test]
     fn navigate_all_pages_and_examples() {

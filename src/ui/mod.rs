@@ -5,7 +5,7 @@ mod window_chrome;
 
 use asterive::{
     catalog::Example,
-    model::{self, Page, Severity, State},
+    model::{self, Page, Severity, State, Workspace},
     settings::Preferences,
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea};
@@ -259,7 +259,7 @@ impl Shell {
                     // The context and utility commands share one reserved row.
                     // Neither child may inherit the height of the workspace.
                     let (row, _) = ui.allocate_exact_size(
-                        egui::vec2(ui.available_width(), 36.0),
+                        egui::vec2(ui.available_width(), 32.0),
                         egui::Sense::hover(),
                     );
                     let split = row.right() - 174.0;
@@ -290,78 +290,46 @@ impl Shell {
 
     fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
         ui.spacing_mut().item_spacing.x = if compact { 2.0 } else { 4.0 };
-        for page in [
-            Page::Editor,
-            Page::Examples,
-            Page::Learn,
-            Page::Debug,
-            Page::Performance,
-        ] {
-            let _ = theme::navigation_menu(ui, page, self.state.page == page, |ui| {
-                self.workspace_menu(ui, page);
-            });
+        for group in Workspace::ALL {
+            let selected = self.state.page.workspace() == Some(group);
+            if group == Workspace::Editor {
+                if theme::navigation_link(ui, group.title(), selected).clicked() {
+                    egui::Popup::close_all(ui.ctx());
+                    self.state.select_page(Page::Editor);
+                }
+            } else {
+                let _ = theme::navigation_menu(ui, group.title(), selected, |ui| {
+                    for &page in group.pages() {
+                        let label = match page {
+                            Page::Learn => "Guide",
+                            Page::Examples => "Exemples",
+                            Page::Debug => "Console et debug",
+                            Page::Performance => "Performances",
+                            _ => page.title(),
+                        };
+                        if ui.selectable_label(self.state.page == page, label).clicked() {
+                            self.state.select_page(page);
+                            ui.close();
+                        }
+                    }
+                });
+            }
         }
     }
 
-    fn workspace_menu(&mut self, ui: &mut egui::Ui, page: Page) {
-        theme::menu_section(ui, "Espace de travail");
-        let open = match page {
-            Page::Editor => "Ouvrir l'éditeur",
-            Page::Examples => "Ouvrir le laboratoire",
-            Page::Learn => "Ouvrir le guide",
-            Page::Debug => "Ouvrir le diagnostic",
-            Page::Performance => "Ouvrir les performances",
-            Page::Settings => "Ouvrir les réglages",
-        };
-        if ui.button(open).clicked() {
-            self.state.select_page(page);
-            ui.close();
+    fn related_pages(&mut self, ui: &mut egui::Ui, group: Workspace) {
+        for &page in group.pages() {
+            let label = if page == Page::Learn {
+                "Guide"
+            } else {
+                page.title()
+            };
+            if theme::navigation_link(ui, label, self.state.page == page).clicked() {
+                egui::Popup::close_all(ui.ctx());
+                self.state.select_page(page);
+            }
         }
         ui.add_space(6.0);
-        match page {
-            Page::Editor => {
-                if ui.button("Guide de prise en main").clicked() {
-                    self.state.select_page(Page::Learn);
-                    ui.close();
-                }
-            }
-            Page::Examples => {
-                theme::menu_section(ui, "Démonstrations 2D");
-                for example in Example::ALL.into_iter().filter(|e| e.has_diagram()) {
-                    if ui.button(example.title()).clicked() {
-                        self.state.select_example(example);
-                        ui.close();
-                    }
-                }
-            }
-            Page::Learn => {
-                if ui.button("Laboratoire d'exemples").clicked() {
-                    self.state.select_page(Page::Examples);
-                    ui.close();
-                }
-            }
-            Page::Debug => {
-                theme::menu_section(ui, "Filtrer les diagnostics");
-                for (severity, label) in [
-                    (Severity::Error, "Voir les erreurs"),
-                    (Severity::Warning, "Voir les avertissements"),
-                    (Severity::Info, "Voir les informations"),
-                ] {
-                    if ui.button(label).clicked() {
-                        self.filter = Some(severity);
-                        self.state.select_page(Page::Debug);
-                        ui.close();
-                    }
-                }
-            }
-            Page::Performance => {
-                if ui.button("Comprendre le stress").clicked() {
-                    self.state.select_example(Example::Stress);
-                    ui.close();
-                }
-            }
-            Page::Settings => {}
-        }
     }
 
     fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) -> HeaderTools {
@@ -408,9 +376,19 @@ impl Shell {
     }
 
     fn context_menu(&mut self, ui: &mut egui::Ui, width: f32) {
-        ui.label(RichText::new(self.state.page.title()).weak());
-        ui.add_space(9.0);
-        ui.spacing_mut().item_spacing.x = 5.0;
+        ui.spacing_mut().item_spacing.x = 3.0;
+        match self.state.page.workspace() {
+            Some(Workspace::Learn) => self.related_pages(ui, Workspace::Learn),
+            Some(Workspace::Diagnostic) => self.related_pages(ui, Workspace::Diagnostic),
+            Some(Workspace::Editor) => {
+                ui.label(RichText::new("Atelier").weak());
+                ui.add_space(6.0);
+            }
+            None => {
+                ui.label(RichText::new("Réglages").weak());
+                ui.add_space(6.0);
+            }
+        }
         match self.state.page {
             Page::Editor => {
                 theme::dropdown(ui, "Projet", |ui| {
@@ -442,22 +420,7 @@ impl Shell {
                     }
                 });
             }
-            Page::Examples => {
-                theme::dropdown(ui, "Ressources", |ui| {
-                    if ui.button("Comprendre le rendu").clicked() {
-                        self.state.select_page(Page::Learn);
-                        ui.close();
-                    }
-                });
-            }
-            Page::Learn => {
-                theme::dropdown(ui, "Laboratoire", |ui| {
-                    if ui.button("Ouvrir les exemples").clicked() {
-                        self.state.select_page(Page::Examples);
-                        ui.close();
-                    }
-                });
-            }
+            Page::Examples | Page::Learn => {}
             Page::Debug => {
                 theme::dropdown(ui, "Outils de diagnostic", |ui| {
                     theme::menu_section(ui, "Actions");
@@ -506,7 +469,7 @@ impl Shell {
             } else {
                 ui.small("Aucun événement réel");
             }
-            if ui.button("Ouvrir Debug").clicked() {
+            if ui.button("Ouvrir le diagnostic").clicked() {
                 self.state.select_page(Page::Debug);
             }
         });
@@ -804,6 +767,9 @@ impl Shell {
                 "Stress interface terminé",
                 &format!("{count} transitions validées en {elapsed:.3} ms (CPU état uniquement)."),
             );
+        }
+        if ui.button("Comprendre le stress").clicked() {
+            self.state.select_example(Example::Stress);
         }
         if let Some((count, ms)) = self.stress_result {
             ui.colored_label(GREEN, format!("{count} transitions validées · {ms:.3} ms"));
