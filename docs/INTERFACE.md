@@ -52,3 +52,7 @@ Un clic ouvre progressivement le menu : l'opacité du popup complet évolue vers
 ### Séparations par surfaces
 
 Les panneaux de scène, le bandeau, le journal et l'état de l'application utilisent des tons distincts sans traits permanents entre eux. Glisser sur les limites du dock reste possible : la poignée s'affiche au survol et pendant le redimensionnement. La scène n'a plus de contour décoratif et la grille conserve ses axes avec un contraste réduit. La hiérarchie et les calques sont espacés ; la grille de propriétés reste à deux colonnes, sans alternance de fonds. Les menus ouverts et les contrôles sélectionnés gardent un contour ou un indicateur quand il apporte une information. Les thèmes clair et sombre, le filtre et le fondu ne changent pas de comportement.
+
+### Contraste et relief
+
+La hiérarchie, l'inspecteur et les fichiers utilisent trois nuances de fond distinctes. La scène est légèrement en retrait grâce à une ombre intérieure progressive ; les menus ouverts et le message de scène ont une ombre douce. Aucun contour de panneau n'est réintroduit. Les limites de glissement restent visibles seulement au survol ou pendant le déplacement. Les docks vides conservent désormais la taille choisie au lieu de se rétracter au contenu.

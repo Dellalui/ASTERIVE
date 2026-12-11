@@ -99,21 +99,30 @@ pub fn apply(ctx: &egui::Context, prefs: Preferences) {
 #[derive(Clone, Copy)]
 pub(crate) enum Surface {
     Dock,
+    Elements,
+    Properties,
+    Files,
     Header,
     Journal,
     Status,
 }
 
-fn surface_color(dark: bool, surface: Surface) -> Color32 {
+pub(crate) fn surface_color(dark: bool, surface: Surface) -> Color32 {
     match (dark, surface) {
         (true, Surface::Dock) => PANEL,
-        (true, Surface::Header) => Color32::from_rgb(18, 33, 46),
-        (true, Surface::Journal) => Color32::from_rgb(17, 31, 43),
-        (true, Surface::Status) => BASE,
+        (true, Surface::Elements) => Color32::from_rgb(16, 29, 41),
+        (true, Surface::Properties) => Color32::from_rgb(23, 39, 53),
+        (true, Surface::Files) => Color32::from_rgb(32, 50, 65),
+        (true, Surface::Header) => Color32::from_rgb(26, 43, 59),
+        (true, Surface::Journal) => Color32::from_rgb(14, 25, 36),
+        (true, Surface::Status) => Color32::from_rgb(7, 15, 23),
         (false, Surface::Dock) => Color32::from_rgb(245, 248, 252),
-        (false, Surface::Header) => Color32::from_rgb(235, 241, 247),
-        (false, Surface::Journal) => Color32::from_rgb(239, 244, 249),
-        (false, Surface::Status) => Color32::from_rgb(229, 236, 243),
+        (false, Surface::Elements) => Color32::from_rgb(236, 241, 247),
+        (false, Surface::Properties) => Color32::from_rgb(247, 250, 253),
+        (false, Surface::Files) => Color32::from_rgb(224, 233, 242),
+        (false, Surface::Header) => Color32::from_rgb(230, 238, 246),
+        (false, Surface::Journal) => Color32::from_rgb(219, 228, 237),
+        (false, Surface::Status) => Color32::from_rgb(210, 220, 232),
     }
 }
 
@@ -125,6 +134,56 @@ pub(crate) fn surface(ctx: &egui::Context, kind: Surface) -> Frame {
 
 pub fn panel(ctx: &egui::Context) -> Frame {
     surface(ctx, Surface::Dock)
+}
+
+/// Soft inset shading is drawn inside the receiving surface. Unlike a
+/// drop shadow extending across dock boundaries, it cannot be covered by
+/// the next panel's opaque background or clipped out of the viewport.
+pub(crate) fn inset_shadow_mesh(rect: Rect) -> egui::Mesh {
+    let mut mesh = egui::Mesh::default();
+    let depth = 26.0_f32.min(rect.width() * 0.5).min(rect.height() * 0.5);
+    if depth <= 0.0 {
+        return mesh;
+    }
+    let dark = Color32::from_rgba_unmultiplied(0, 0, 0, 128);
+    let mut strip = |points: [egui::Pos2; 4]| {
+        let start = mesh.vertices.len() as u32;
+        for (i, point) in points.into_iter().enumerate() {
+            mesh.colored_vertex(
+                point,
+                if i < 2 { dark } else { Color32::TRANSPARENT },
+            );
+        }
+        mesh.add_triangle(start, start + 1, start + 2);
+        mesh.add_triangle(start, start + 2, start + 3);
+    };
+    let dx = Vec2::new(depth, 0.0);
+    let dy = Vec2::new(0.0, depth);
+    strip([
+        rect.left_top(),
+        rect.right_top(),
+        rect.right_top() + dy,
+        rect.left_top() + dy,
+    ]);
+    strip([
+        rect.right_bottom(),
+        rect.left_bottom(),
+        rect.left_bottom() - dy,
+        rect.right_bottom() - dy,
+    ]);
+    strip([
+        rect.left_bottom(),
+        rect.left_top(),
+        rect.left_top() + dx,
+        rect.left_bottom() + dx,
+    ]);
+    strip([
+        rect.right_top(),
+        rect.right_bottom(),
+        rect.right_bottom() - dx,
+        rect.right_top() - dx,
+    ]);
+    mesh
 }
 
 pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
@@ -217,6 +276,12 @@ fn show_menu(
             ui.visuals().widgets.noninteractive.bg_stroke.color,
         ))
         .corner_radius(7)
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 5],
+            blur: 20,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 100),
+        })
         .inner_margin(Margin::same(7));
     // Keep egui's popup ownership, keyboard focus, escape/outside-click
     // closing and built-in time-based fade. No animation-only render loop.
@@ -493,6 +558,9 @@ mod tests {
             );
             let kinds = [
                 Surface::Dock,
+                Surface::Elements,
+                Surface::Properties,
+                Surface::Files,
                 Surface::Header,
                 Surface::Journal,
                 Surface::Status,
@@ -511,5 +579,22 @@ mod tests {
             }
         }
     }
-
+    #[test]
+    fn inset_shadow_is_a_bounded_gradient_not_a_border() {
+        for size in [Vec2::new(600.0, 400.0), Vec2::new(12.0, 8.0)] {
+            let rect = Rect::from_min_size(egui::pos2(10.0, 20.0), size);
+            let mesh = inset_shadow_mesh(rect);
+            assert_eq!(mesh.vertices.len(), 16);
+            assert_eq!(mesh.indices.len(), 24);
+            for quad in mesh.vertices.chunks_exact(4) {
+                assert!(quad.iter().all(|v| rect.contains(v.pos)));
+                assert_eq!(quad[0].color.a(), 128);
+                assert_eq!(quad[1].color.a(), 128);
+                assert_eq!(quad[2].color.a(), 0);
+                assert_eq!(quad[3].color.a(), 0);
+                assert!((quad[2].pos - quad[1].pos).length() > 0.0);
+            }
+        }
+        assert!(inset_shadow_mesh(Rect::NOTHING).vertices.is_empty());
+    }
 }

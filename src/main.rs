@@ -109,6 +109,9 @@ impl Smoke {
         {
             let (_, _, name) = CAPTURES[self.stage];
             check_capture(&image, name);
+            if name == "editor" {
+                check_editor_depth(&image, ctx, shell.layout.expect("captured editor layout"));
+            }
             self.stage += 1;
             self.frames = 0;
             self.requested = false;
@@ -191,6 +194,58 @@ fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
         layout.workspace.top() >= layout.header.bottom() - 1.0,
         "Header overlaps workspace: {layout:?}"
     );
+}
+
+/// Read pixels from the actual native screenshot, not merely from palette
+/// constants. Coordinates are derived from the panel bounds of that frame.
+fn check_editor_depth(image: &ColorImage, ctx: &egui::Context, layout: ui::LayoutMetrics) {
+    use egui::{Color32, Id, Pos2, containers::panel::PanelState};
+    use ui::theme::{Surface, surface_color};
+
+    let screen = ctx.content_rect();
+    let sample = |point: Pos2| -> Color32 {
+        let x = (((point.x - screen.left()) / screen.width()) * image.size[0] as f32)
+            .floor() as usize;
+        let y = (((point.y - screen.top()) / screen.height()) * image.size[1] as f32)
+            .floor() as usize;
+        image.pixels[y.min(image.size[1] - 1) * image.size[0] + x.min(image.size[0] - 1)]
+    };
+    let rgb_sum = |c: Color32| u16::from(c.r()) + u16::from(c.g()) + u16::from(c.b());
+    let delta = |a: Color32, b: Color32| {
+        a.r().abs_diff(b.r()).max(a.g().abs_diff(b.g())).max(a.b().abs_diff(b.b()))
+    };
+    let mut colors = Vec::new();
+    for (id, kind) in [
+        ("editor_elements", Surface::Elements),
+        ("editor_properties", Surface::Properties),
+        ("editor_files", Surface::Files),
+    ] {
+        let rect = PanelState::load(ctx, Id::new(id))
+            .expect("visible wide editor panel")
+            .rect;
+        let point = Pos2::new(
+            rect.left() + rect.width() * 0.8,
+            rect.bottom() - 24.0,
+        );
+        let actual = sample(point);
+        let expected = surface_color(true, kind);
+        assert!(
+            delta(actual, expected) <= 8,
+            "Rendered {id} differs from intended surface: {actual:?} / {expected:?}"
+        );
+        colors.push(actual);
+    }
+    assert!(rgb_sum(colors[1]) >= rgb_sum(colors[0]) + 15);
+    assert!(rgb_sum(colors[2]) >= rgb_sum(colors[1]) + 15);
+    // Stay between the 32-point grid lines, away from the empty-scene card.
+    let origin = layout.workspace.left_top();
+    let near = sample(origin + egui::vec2(4.0, 48.0));
+    let far = sample(origin + egui::vec2(28.0, 48.0));
+    assert!(
+        rgb_sum(far) >= rgb_sum(near) + 10,
+        "Inset shadow not visible: near={near:?}, far={far:?}"
+    );
+    println!("ASTERIVE_EDITOR_DEPTH_OK panels={colors:?} edge={near:?} interior={far:?}");
 }
 
 fn check_capture(image: &ColorImage, name: &str) {
@@ -645,9 +700,7 @@ mod tests {
                     && (points[1].y - points[0].y).abs() > 80.0
             }
             egui::epaint::Shape::Vec(children) => {
-                children
-                    .iter()
-                    .any(|child| has_vertical_divider(child, x))
+                children.iter().any(|child| has_vertical_divider(child, x))
             }
             _ => false,
         }
@@ -707,5 +760,4 @@ mod tests {
         );
         assert_layout(shell.layout.expect("resized workspace"), ctx.content_rect());
     }
-
 }

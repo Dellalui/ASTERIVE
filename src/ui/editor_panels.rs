@@ -144,12 +144,13 @@ impl EditorPanels {
         if self.visible(Dock::Files, true) {
             egui::TopBottomPanel::bottom("editor_files")
                 .show_separator_line(false)
-                .frame(theme::panel(ctx))
+                .frame(theme::surface(ctx, theme::Surface::Files))
                 .resizable(true)
                 .default_height(140.0)
                 .min_height(100.0)
                 .max_height(240.0)
                 .show(ctx, |ui| {
+                    ui.set_min_height(ui.available_height());
                     ScrollArea::vertical()
                         .id_salt("project_files_scroll")
                         .show(ui, files);
@@ -158,12 +159,14 @@ impl EditorPanels {
         if self.visible(Dock::Elements, true) {
             egui::SidePanel::left("editor_elements")
                 .show_separator_line(false)
-                .frame(theme::panel(ctx))
+                .frame(theme::surface(ctx, theme::Surface::Elements))
                 .resizable(true)
                 .default_width(235.0)
                 .min_width(190.0)
                 .max_width(300.0)
                 .show(ctx, |ui| {
+                    // Preserve the actual dock width, even with empty content.
+                    ui.set_min_width(ui.available_width());
                     ScrollArea::vertical()
                         .id_salt("scene_elements_scroll")
                         .show(ui, |ui| elements(ui, self.left_sections));
@@ -172,12 +175,14 @@ impl EditorPanels {
         if self.visible(Dock::Properties, true) {
             egui::SidePanel::right("editor_properties")
                 .show_separator_line(false)
-                .frame(theme::panel(ctx))
+                .frame(theme::surface(ctx, theme::Surface::Properties))
                 .resizable(true)
                 .default_width(300.0)
                 .min_width(260.0)
                 .max_width(360.0)
                 .show(ctx, |ui| {
+                    // Preserve the actual dock width, even with empty content.
+                    ui.set_min_width(ui.available_width());
                     ScrollArea::vertical()
                         .id_salt("properties_scroll")
                         .show(ui, properties);

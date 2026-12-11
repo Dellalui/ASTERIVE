@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — contraste et relief des panneaux
+
+- Fonds réellement distincts pour hiérarchie, inspecteur et fichiers, en clair et sombre.
+- Ombres douces et dégradé intérieur de la scène, sans traits supplémentaires.
+- Correction du redimensionnement des docks à contenu vide ; contrôle des couleurs et de l'ombre sur la capture native.
+
 ## Non publié — surfaces et séparations discrètes
 
 - Retrait des lignes de séparation au repos, des contours de scène et des rayures de l'inspecteur.

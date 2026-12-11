@@ -44,12 +44,20 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
             Stroke::new(1.0_f32, Color32::from_rgb(49, 69, 87)),
         );
     }
+    painter.add(super::theme::inset_shadow_mesh(rect));
     let center = rect.center();
     let panel = Rect::from_center_size(
         center,
         Vec2::new((rect.width().min(370.0) - 12.0).max(1.0), 112.0),
     );
-    painter.rect_filled(panel, 9.0, Color32::from_rgb(19, 34, 47));
+    let shadow = egui::epaint::Shadow {
+        offset: [0, 5],
+        blur: 22,
+        spread: 0,
+        color: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
+    };
+    painter.add(shadow.as_shape(panel, 9));
+    painter.rect_filled(panel, 9.0, Color32::from_rgb(22, 38, 51));
     painter.text(
         center + Vec2::new(0.0, -30.0),
         egui::Align2::CENTER_CENTER,
