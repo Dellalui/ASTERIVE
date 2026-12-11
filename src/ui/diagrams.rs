@@ -16,7 +16,12 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
     );
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 8.0, VIEW);
-    painter.rect_stroke(rect, 8.0, Stroke::new(1.0_f32, super::theme::BORDER), StrokeKind::Inside);
+    painter.rect_stroke(
+        rect,
+        8.0,
+        Stroke::new(1.0_f32, super::theme::BORDER),
+        StrokeKind::Inside,
+    );
     if grid {
         let color = Color32::from_rgb(24, 40, 54);
         let mut x = rect.left();
@@ -51,7 +56,12 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
         Vec2::new((rect.width().min(370.0) - 12.0).max(1.0), 112.0),
     );
     painter.rect_filled(panel, 9.0, Color32::from_rgb(19, 34, 47));
-    painter.rect_stroke(panel, 9.0, Stroke::new(1.0_f32, super::theme::BORDER), StrokeKind::Inside);
+    painter.rect_stroke(
+        panel,
+        9.0,
+        Stroke::new(1.0_f32, super::theme::BORDER),
+        StrokeKind::Inside,
+    );
     painter.text(
         center + Vec2::new(0.0, -30.0),
         egui::Align2::CENTER_CENTER,

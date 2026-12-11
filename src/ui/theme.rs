@@ -27,11 +27,21 @@ pub fn logo_texture(ctx: &egui::Context) -> egui::TextureHandle {
 
 pub fn apply(ctx: &egui::Context, prefs: Preferences) {
     let mut style = (*ctx.style()).clone();
-    style.text_styles.insert(TextStyle::Heading, FontId::proportional(21.0));
-    style.text_styles.insert(TextStyle::Body, FontId::proportional(15.0));
-    style.text_styles.insert(TextStyle::Button, FontId::proportional(15.0));
-    style.text_styles.insert(TextStyle::Small, FontId::proportional(12.0));
-    style.text_styles.insert(TextStyle::Monospace, FontId::monospace(13.0));
+    style
+        .text_styles
+        .insert(TextStyle::Heading, FontId::proportional(21.0));
+    style
+        .text_styles
+        .insert(TextStyle::Body, FontId::proportional(15.0));
+    style
+        .text_styles
+        .insert(TextStyle::Button, FontId::proportional(15.0));
+    style
+        .text_styles
+        .insert(TextStyle::Small, FontId::proportional(12.0));
+    style
+        .text_styles
+        .insert(TextStyle::Monospace, FontId::monospace(13.0));
     style.spacing.item_spacing = Vec2::new(8.0, 7.0);
     style.spacing.button_padding = Vec2::new(10.0, 5.0);
     style.spacing.interact_size = Vec2::new(40.0, 28.0);
@@ -50,7 +60,8 @@ pub fn apply(ctx: &egui::Context, prefs: Preferences) {
         visuals.faint_bg_color = Color32::from_rgb(23, 40, 54);
         visuals.widgets.noninteractive.bg_fill = PANEL;
         visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
-        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(215, 229, 239));
+        visuals.widgets.noninteractive.fg_stroke =
+            Stroke::new(1.0_f32, Color32::from_rgb(215, 229, 239));
         visuals.widgets.inactive.bg_fill = Color32::from_rgb(28, 48, 65);
         visuals.widgets.inactive.weak_bg_fill = visuals.widgets.inactive.bg_fill;
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER);
@@ -84,8 +95,19 @@ pub fn apply(ctx: &egui::Context, prefs: Preferences) {
 pub fn panel(ctx: &egui::Context) -> Frame {
     let dark = ctx.style().visuals.dark_mode;
     Frame::new()
-        .fill(if dark { PANEL } else { Color32::from_rgb(245, 248, 252) })
-        .stroke(Stroke::new(1.0_f32, if dark { BORDER } else { Color32::from_rgb(183, 199, 215) }))
+        .fill(if dark {
+            PANEL
+        } else {
+            Color32::from_rgb(245, 248, 252)
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            if dark {
+                BORDER
+            } else {
+                Color32::from_rgb(183, 199, 215)
+            },
+        ))
         .corner_radius(8)
         .inner_margin(Margin::same(12))
         .outer_margin(Margin::same(3))
@@ -101,7 +123,14 @@ pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
     };
     Frame::new()
         .fill(fill)
-        .stroke(Stroke::new(1.0_f32, if selected { ACCENT } else { ui.visuals().widgets.noninteractive.bg_stroke.color }))
+        .stroke(Stroke::new(
+            1.0_f32,
+            if selected {
+                ACCENT
+            } else {
+                ui.visuals().widgets.noninteractive.bg_stroke.color
+            },
+        ))
         .corner_radius(7)
         .inner_margin(Margin::same(8))
 }
@@ -117,12 +146,30 @@ pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui
     let label = page.title();
     let width = if compact { 92.0 } else { 124.0 };
     let response = ui.add(
-        egui::Button::new(RichText::new(if compact { label.to_owned() } else { format!("    {label}") }).strong())
-            .min_size(Vec2::new(width, 43.0))
-            .selected(selected)
-            .corner_radius(7)
-            .fill(if selected { BLUE } else { ui.visuals().widgets.inactive.bg_fill })
-            .stroke(Stroke::new(1.0_f32, if selected { ACCENT } else { ui.visuals().widgets.inactive.bg_stroke.color })),
+        egui::Button::new(
+            RichText::new(if compact {
+                label.to_owned()
+            } else {
+                format!("    {label}")
+            })
+            .strong(),
+        )
+        .min_size(Vec2::new(width, 43.0))
+        .selected(selected)
+        .corner_radius(7)
+        .fill(if selected {
+            BLUE
+        } else {
+            ui.visuals().widgets.inactive.bg_fill
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            if selected {
+                ACCENT
+            } else {
+                ui.visuals().widgets.inactive.bg_stroke.color
+            },
+        )),
     );
     if !compact {
         let c = Pos2::new(response.rect.left() + 13.0, response.rect.center().y);
@@ -163,7 +210,9 @@ pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui
                     ((-1.0, -7.0), (2.0, 7.0)),
                     ((2.0, 7.0), (5.0, -2.0)),
                     ((5.0, -2.0), (8.0, -2.0)),
-                ] { line(a, b); }
+                ] {
+                    line(a, b);
+                }
             }
             Page::Performance => {
                 line((-6.0, 6.0), (-6.0, 0.0));
@@ -202,7 +251,17 @@ pub fn thumbnail(ui: &mut egui::Ui, example: Example) {
                 c + Vec2::new(-15.0, 9.0),
                 c + Vec2::new(0.0, 2.0),
             ];
-            for (a, b) in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0), (0, 6), (6, 2), (6, 4)] {
+            for (a, b) in [
+                (0, 1),
+                (1, 2),
+                (2, 3),
+                (3, 4),
+                (4, 5),
+                (5, 0),
+                (0, 6),
+                (6, 2),
+                (6, 4),
+            ] {
                 p.line_segment([pts[a], pts[b]], stroke);
             }
         }
@@ -220,7 +279,11 @@ pub fn thumbnail(ui: &mut egui::Ui, example: Example) {
             for i in 0..3 {
                 for j in 0..3 {
                     let q = c + Vec2::new((i as f32 - 1.0) * 11.0, (j as f32 - 1.0) * 11.0);
-                    let color = if (i + j) % 2 == 0 { ACCENT } else { Color32::from_rgb(50, 105, 117) };
+                    let color = if (i + j) % 2 == 0 {
+                        ACCENT
+                    } else {
+                        Color32::from_rgb(50, 105, 117)
+                    };
                     p.rect_filled(Rect::from_center_size(q, Vec2::splat(8.0)), 1.0, color);
                 }
             }
@@ -246,14 +309,24 @@ mod tests {
         assert_eq!((icon.width, icon.height), (64, 64));
         assert_eq!(icon.rgba.len(), 64 * 64 * 4);
         assert!(icon.rgba.chunks_exact(4).any(|p| p[3] == 0));
-        assert!(icon.rgba.chunks_exact(4).filter(|p| p[3] > 180 && p[2] > p[0].saturating_add(60)).count() > 200);
+        assert!(
+            icon.rgba
+                .chunks_exact(4)
+                .filter(|p| p[3] > 180 && p[2] > p[0].saturating_add(60))
+                .count()
+                > 200
+        );
     }
 
     #[test]
     fn theme_respects_preferences_and_readability() {
         let ctx = egui::Context::default();
         for dark in [true, false] {
-            let p = Preferences { dark, scale_percent: 110, ..Preferences::default() };
+            let p = Preferences {
+                dark,
+                scale_percent: 110,
+                ..Preferences::default()
+            };
             apply(&ctx, p);
             assert_eq!(ctx.style().visuals.dark_mode, dark);
             assert!(ctx.style().text_styles[&TextStyle::Body].size >= 15.0);

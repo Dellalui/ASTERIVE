@@ -138,7 +138,11 @@ impl Shell {
                     ui.separator();
                     let errors = self.state.real_errors();
                     ui.colored_label(
-                        if errors > 0 { RED } else { ui.visuals().text_color() },
+                        if errors > 0 {
+                            RED
+                        } else {
+                            ui.visuals().text_color()
+                        },
                         format!("Erreurs réelles : {errors}"),
                     );
                     ui.separator();
@@ -245,7 +249,10 @@ impl Shell {
                 ui.horizontal(|ui| {
                     theme::thumbnail(ui, example);
                     ui.vertical(|ui| {
-                        if ui.selectable_label(selected, RichText::new(example.title()).strong()).clicked() {
+                        if ui
+                            .selectable_label(selected, RichText::new(example.title()).strong())
+                            .clicked()
+                        {
                             self.state.select_example(example);
                         }
                         ui.small(example.summary());
@@ -265,7 +272,9 @@ impl Shell {
             theme::card(ui, false).show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new("Découvrir Asterive").color(AMBER).strong());
-                ui.label("Les exemples permettent de comprendre les effets avant de les implémenter.");
+                ui.label(
+                    "Les exemples permettent de comprendre les effets avant de les implémenter.",
+                );
                 if ui.add(theme::primary("Ouvrir le guide")).clicked() {
                     self.state.select_page(Page::Learn);
                 }
@@ -385,61 +394,61 @@ impl Shell {
             egui::CollapsingHeader::new(RichText::new("Interface").strong())
                 .default_open(true)
                 .show(ui, |ui| {
-                ui.colored_label(GREEN, "Préférences actives");
-                ui.add(
-                    egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125)
-                        .text("Échelle (%)"),
-                );
-                ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
-                ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
-                ui.checkbox(&mut self.state.draft.console, "Console visible");
-                ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
-                if self.state.draft != self.state.effective {
-                    ui.colored_label(AMBER, "Modifications non appliquées");
-                }
-                ui.horizontal_wrapped(|ui| {
-                    if ui.add(theme::primary("Appliquer")).clicked() {
-                        match self.state.apply() {
-                            Ok(()) => self.status = "Préférences appliquées".into(),
+                    ui.colored_label(GREEN, "Préférences actives");
+                    ui.add(
+                        egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125)
+                            .text("Échelle (%)"),
+                    );
+                    ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
+                    ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
+                    ui.checkbox(&mut self.state.draft.console, "Console visible");
+                    ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
+                    if self.state.draft != self.state.effective {
+                        ui.colored_label(AMBER, "Modifications non appliquées");
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.add(theme::primary("Appliquer")).clicked() {
+                            match self.state.apply() {
+                                Ok(()) => self.status = "Préférences appliquées".into(),
+                                Err(error) => self.state.error(
+                                    "Réglages invalides",
+                                    error.into(),
+                                    "Choisir une échelle valide.",
+                                ),
+                            }
+                        }
+                        if ui.button("Annuler").clicked() {
+                            self.state.cancel();
+                            self.status = "Modifications annulées".into();
+                        }
+                        if ui.button("Défaut").clicked() {
+                            self.state.reset();
+                            self.status =
+                                "Valeurs par défaut proposées ; appliquer pour confirmer".into();
+                        }
+                    });
+                    if ui
+                        .add_enabled(
+                            self.state.draft == self.state.effective,
+                            egui::Button::new("Enregistrer les préférences"),
+                        )
+                        .clicked()
+                    {
+                        match self.state.effective.save(&self.path) {
+                            Ok(()) => {
+                                self.status = "Préférences enregistrées".into();
+                                self.state.info(
+                                    "Enregistrement réussi",
+                                    "Les préférences seront restaurées au prochain démarrage.",
+                                );
+                            }
                             Err(error) => self.state.error(
-                                "Réglages invalides",
-                                error.into(),
-                                "Choisir une échelle valide.",
+                                "Enregistrement impossible",
+                                error,
+                                "Vérifier les droits d'écriture du dossier de lancement.",
                             ),
                         }
                     }
-                    if ui.button("Annuler").clicked() {
-                        self.state.cancel();
-                        self.status = "Modifications annulées".into();
-                    }
-                    if ui.button("Défaut").clicked() {
-                        self.state.reset();
-                        self.status =
-                            "Valeurs par défaut proposées ; appliquer pour confirmer".into();
-                    }
-                });
-                if ui
-                    .add_enabled(
-                        self.state.draft == self.state.effective,
-                        egui::Button::new("Enregistrer les préférences"),
-                    )
-                    .clicked()
-                {
-                    match self.state.effective.save(&self.path) {
-                        Ok(()) => {
-                            self.status = "Préférences enregistrées".into();
-                            self.state.info(
-                                "Enregistrement réussi",
-                                "Les préférences seront restaurées au prochain démarrage.",
-                            );
-                        }
-                        Err(error) => self.state.error(
-                            "Enregistrement impossible",
-                            error,
-                            "Vérifier les droits d'écriture du dossier de lancement.",
-                        ),
-                    }
-                }
                 });
         });
     }
@@ -556,7 +565,10 @@ impl Shell {
                 (Some(Severity::Info), "Infos"),
             ] {
                 let selected = self.filter == filter;
-                if ui.add(egui::Button::new(title).selected(selected)).clicked() {
+                if ui
+                    .add(egui::Button::new(title).selected(selected))
+                    .clicked()
+                {
                     self.filter = filter;
                 }
             }
@@ -569,32 +581,33 @@ impl Shell {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new("Événements").strong());
                 ui.separator();
-                ScrollArea::vertical()
-                    .id_salt("log_rows")
-                    .show(ui, |ui| {
-                        for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
-                            if self.filter.is_some_and(|s| s != item.severity) {
-                                continue;
-                            }
-                            let color = match item.severity {
-                                Severity::Info => CYAN,
-                                Severity::Warning => AMBER,
-                                Severity::Error => RED,
-                            };
-                            let label = format!(
-                                "[{}{}] {}",
-                                item.severity.label(),
-                                if item.example { " · DÉMO" } else { "" },
-                                item.title
-                            );
-                            if ui.selectable_label(
+                ScrollArea::vertical().id_salt("log_rows").show(ui, |ui| {
+                    for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
+                        if self.filter.is_some_and(|s| s != item.severity) {
+                            continue;
+                        }
+                        let color = match item.severity {
+                            Severity::Info => CYAN,
+                            Severity::Warning => AMBER,
+                            Severity::Error => RED,
+                        };
+                        let label = format!(
+                            "[{}{}] {}",
+                            item.severity.label(),
+                            if item.example { " · DÉMO" } else { "" },
+                            item.title
+                        );
+                        if ui
+                            .selectable_label(
                                 self.state.detail == Some(i),
                                 RichText::new(label).color(color),
-                            ).clicked() {
-                                self.state.detail = Some(i);
-                            }
+                            )
+                            .clicked()
+                        {
+                            self.state.detail = Some(i);
                         }
-                    });
+                    }
+                });
             });
             theme::card(&columns[1], false).show(&mut columns[1], |ui| {
                 ui.set_min_width(ui.available_width());
@@ -702,17 +715,19 @@ fn engine_settings(ui: &mut egui::Ui) {
     ] {
         theme::card(ui, false).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            egui::CollapsingHeader::new(
-                RichText::new(format!("{title} · EN DEV"))
-                    .strong()
-                    .color(if ui.visuals().dark_mode { RED } else { Color32::from_rgb(150, 34, 48) }),
-            )
-                .default_open(false)
-                .show(ui, |ui| {
-                    for item in items {
-                        dev_row(ui, item, "Paramètre du moteur 3D : indisponible");
-                    }
-                });
+            egui::CollapsingHeader::new(RichText::new(format!("{title} · EN DEV")).strong().color(
+                if ui.visuals().dark_mode {
+                    RED
+                } else {
+                    Color32::from_rgb(150, 34, 48)
+                },
+            ))
+            .default_open(false)
+            .show(ui, |ui| {
+                for item in items {
+                    dev_row(ui, item, "Paramètre du moteur 3D : indisponible");
+                }
+            });
         });
     }
 }

@@ -129,7 +129,9 @@ impl Smoke {
                 shell.state.effective.dark = true;
                 shell.state.effective.scale_percent = 125;
                 shell.state.draft = shell.state.effective;
-                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(960.0, 720.0)));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(
+                    960.0, 720.0,
+                )));
             }
         }
     }
@@ -172,7 +174,10 @@ fn check_capture(image: &ColorImage, name: &str) {
             p.b() > 110 && p.b() > p.r().saturating_add(55) && p.g() > 65
         })
         .count();
-    assert!(logo_blue >= 70, "Asterive logo not visible in {name}: {logo_blue}");
+    assert!(
+        logo_blue >= 70,
+        "Asterive logo not visible in {name}: {logo_blue}"
+    );
     std::fs::create_dir_all("test-output/ui-smoke").expect("create output directory");
     let file = std::fs::File::create(format!("test-output/ui-smoke/{name}.ppm"))
         .expect("create screenshot");
