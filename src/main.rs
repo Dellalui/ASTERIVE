@@ -42,11 +42,7 @@ fn main() -> eframe::Result {
                     format!("{} · {:?}", info.name, info.backend)
                 })
                 .unwrap_or_else(|| "Non détecté".into());
-            let mut shell = Shell::new(
-                PathBuf::from("asterive-settings.ui"),
-                adapter,
-                smoke,
-            );
+            let mut shell = Shell::new(PathBuf::from("asterive-settings.ui"), adapter, smoke);
             shell.custom_chrome = custom_chrome;
             Ok(Box::new(shell))
         }),
@@ -286,7 +282,9 @@ mod tests {
                 ] {
                     // egui menu buttons may include a disclosure glyph in the
                     // same galley; inspect the actual visible text.
-                    let present = labels.iter().any(|label| label.trim_end_matches(['▾', '▼', ' ']) == title);
+                    let present = labels
+                        .iter()
+                        .any(|label| label.trim_end_matches(['▾', '▼', ' ']) == title);
                     assert_eq!(present, page == owner, "{title}: {page:?} {size:?}");
                 }
                 assert_eq!(

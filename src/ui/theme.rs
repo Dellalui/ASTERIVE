@@ -1,8 +1,8 @@
 //! Shared visual system. UI-only styling; no 3D rendering or fake metrics.
 use asterive::{catalog::Example, model::Page, settings::Preferences};
 use eframe::egui::{
-    self, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, Sense, Stroke,
-    StrokeKind, TextStyle, Vec2,
+    self, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, Sense, Stroke, StrokeKind,
+    TextStyle, Vec2,
 };
 
 pub const ACCENT: Color32 = Color32::from_rgb(55, 188, 241);
@@ -146,15 +146,27 @@ pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui
     let width = if compact { 105.0 } else { 142.0 };
     let text = RichText::new(page.title()).size(16.0).strong();
     ui.add(
-        egui::Button::new(if selected { text.color(Color32::WHITE) } else { text })
-            .min_size(Vec2::new(width, 42.0))
-            .selected(selected)
-            .corner_radius(8)
-            .fill(if selected { BLUE } else { ui.visuals().widgets.inactive.bg_fill })
-            .stroke(Stroke::new(
-                1.0_f32,
-                if selected { ACCENT } else { ui.visuals().widgets.inactive.bg_stroke.color },
-            )),
+        egui::Button::new(if selected {
+            text.color(Color32::WHITE)
+        } else {
+            text
+        })
+        .min_size(Vec2::new(width, 42.0))
+        .selected(selected)
+        .corner_radius(8)
+        .fill(if selected {
+            BLUE
+        } else {
+            ui.visuals().widgets.inactive.bg_fill
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            if selected {
+                ACCENT
+            } else {
+                ui.visuals().widgets.inactive.bg_stroke.color
+            },
+        )),
     )
 }
 

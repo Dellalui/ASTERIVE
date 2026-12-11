@@ -1,7 +1,7 @@
 //! Custom desktop chrome. The OS still owns the native window lifecycle.
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind,
-    Vec2, ViewportCommand, viewport::ResizeDirection,
+    self, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
+    ViewportCommand, viewport::ResizeDirection,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +33,8 @@ impl Control {
 
 pub(crate) fn fullscreen(ui: &egui::Ui) {
     let full = ui.input(|i| i.viewport().fullscreen.unwrap_or(false));
-    ui.ctx().send_viewport_cmd(ViewportCommand::Fullscreen(!full));
+    ui.ctx()
+        .send_viewport_cmd(ViewportCommand::Fullscreen(!full));
 }
 
 pub(crate) fn title(ui: &mut egui::Ui, logo: Option<&egui::TextureHandle>, custom: bool) {
@@ -43,7 +44,11 @@ pub(crate) fn title(ui: &mut egui::Ui, logo: Option<&egui::TextureHandle>, custo
         let controls = if custom { 3.0 * 47.0 } else { 0.0 };
         let (rect, response) = ui.allocate_exact_size(
             Vec2::new((width - controls).max(1.0), 50.0),
-            if custom { Sense::click_and_drag() } else { Sense::hover() },
+            if custom {
+                Sense::click_and_drag()
+            } else {
+                Sense::hover()
+            },
         );
         let painter = ui.painter_at(rect);
         if let Some(logo) = logo {
@@ -71,10 +76,14 @@ pub(crate) fn title(ui: &mut egui::Ui, logo: Option<&egui::TextureHandle>, custo
         );
         if custom {
             let (maximized, full) = ui.input(|i| {
-                (i.viewport().maximized.unwrap_or(false), i.viewport().fullscreen.unwrap_or(false))
+                (
+                    i.viewport().maximized.unwrap_or(false),
+                    i.viewport().fullscreen.unwrap_or(false),
+                )
             });
             if response.double_clicked() {
-                ui.ctx().send_viewport_cmd(Control::Maximize.command(maximized, full));
+                ui.ctx()
+                    .send_viewport_cmd(Control::Maximize.command(maximized, full));
             } else if response.drag_started_by(egui::PointerButton::Primary) && !full {
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
             }
@@ -88,7 +97,11 @@ pub(crate) fn title(ui: &mut egui::Ui, logo: Option<&egui::TextureHandle>, custo
 fn button(ui: &mut egui::Ui, control: Control, maximized: bool, full: bool) -> egui::Response {
     let label = control.label(maximized, full);
     let response = ui
-        .add(egui::Button::new("").min_size(Vec2::new(42.0, 34.0)).frame(false))
+        .add(
+            egui::Button::new("")
+                .min_size(Vec2::new(42.0, 34.0))
+                .frame(false),
+        )
         .on_hover_text(label);
     let r = response.rect;
     let c = r.center();
@@ -111,17 +124,26 @@ fn button(ui: &mut egui::Ui, control: Control, maximized: bool, full: bool) -> e
         p.line_segment([c + Vec2::new(a.0, a.1), c + Vec2::new(b.0, b.1)], stroke);
     };
     match control {
-        Control::Minimize => { line((-6.0, 3.0), (6.0, 3.0)); }
+        Control::Minimize => {
+            line((-6.0, 3.0), (6.0, 3.0));
+        }
         Control::Maximize if maximized || full => {
             line((-3.0, -6.0), (6.0, -6.0));
             line((6.0, -6.0), (6.0, 3.0));
             p.rect_stroke(
                 Rect::from_center_size(c + Vec2::new(-2.0, 2.0), Vec2::splat(10.0)),
-                0.0, stroke, StrokeKind::Inside,
+                0.0,
+                stroke,
+                StrokeKind::Inside,
             );
         }
         Control::Maximize => {
-            p.rect_stroke(Rect::from_center_size(c, Vec2::splat(12.0)), 0.0, stroke, StrokeKind::Inside);
+            p.rect_stroke(
+                Rect::from_center_size(c, Vec2::splat(12.0)),
+                0.0,
+                stroke,
+                StrokeKind::Inside,
+            );
         }
         Control::Close => {
             line((-5.0, -5.0), (5.0, 5.0));
@@ -163,8 +185,7 @@ pub(crate) fn resize_edges(ctx: &egui::Context) {
         (
             i.pointer.hover_pos(),
             i.pointer.button_pressed(egui::PointerButton::Primary),
-            i.viewport().maximized.unwrap_or(false)
-                || i.viewport().fullscreen.unwrap_or(false),
+            i.viewport().maximized.unwrap_or(false) || i.viewport().fullscreen.unwrap_or(false),
         )
     });
     if blocked {
@@ -184,10 +205,22 @@ mod tests {
 
     #[test]
     fn native_commands_follow_actual_window_state() {
-        assert_eq!(Control::Minimize.command(false, false), ViewportCommand::Minimized(true));
-        assert_eq!(Control::Maximize.command(false, false), ViewportCommand::Maximized(true));
-        assert_eq!(Control::Maximize.command(true, false), ViewportCommand::Maximized(false));
-        assert_eq!(Control::Maximize.command(false, true), ViewportCommand::Fullscreen(false));
+        assert_eq!(
+            Control::Minimize.command(false, false),
+            ViewportCommand::Minimized(true)
+        );
+        assert_eq!(
+            Control::Maximize.command(false, false),
+            ViewportCommand::Maximized(true)
+        );
+        assert_eq!(
+            Control::Maximize.command(true, false),
+            ViewportCommand::Maximized(false)
+        );
+        assert_eq!(
+            Control::Maximize.command(false, true),
+            ViewportCommand::Fullscreen(false)
+        );
         assert_eq!(Control::Close.command(true, false), ViewportCommand::Close);
     }
 
@@ -202,42 +235,52 @@ mod tests {
             let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0));
             let pos = {
                 let mut center = Pos2::ZERO;
-                let _ = ctx.run(egui::RawInput {
-                    screen_rect: Some(screen),
-                    ..Default::default()
-                }, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
-                        center = button(ui, control, false, false).rect.center();
-                    });
-                });
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            center = button(ui, control, false, false).rect.center();
+                        });
+                    },
+                );
                 center
             };
             let render = |events| {
-                ctx.run(egui::RawInput {
-                    screen_rect: Some(screen),
-                    events,
-                    ..Default::default()
-                }, |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
-                        let _ = button(ui, control, false, false);
-                    });
-                })
+                ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let _ = button(ui, control, false, false);
+                        });
+                    },
+                )
             };
             let _ = render(vec![
                 egui::Event::PointerMoved(pos),
                 egui::Event::PointerButton {
-                    pos, button: egui::PointerButton::Primary, pressed: true,
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
                     modifiers: egui::Modifiers::NONE,
                 },
             ]);
-            let output = render(vec![
-                egui::Event::PointerButton {
-                    pos, button: egui::PointerButton::Primary, pressed: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ]);
+            let output = render(vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
             assert!(
-                output.viewport_output[&egui::ViewportId::ROOT].commands.contains(&expected),
+                output.viewport_output[&egui::ViewportId::ROOT]
+                    .commands
+                    .contains(&expected),
                 "{control:?} did not dispatch {expected:?}"
             );
         }
@@ -248,10 +291,14 @@ mod tests {
         use ResizeDirection::*;
         let r = Rect::from_min_size(Pos2::new(10.0, 20.0), Vec2::new(1000.0, 700.0));
         for (x, y, d) in [
-            (11.0, 21.0, NorthWest), (1009.0, 21.0, NorthEast),
-            (11.0, 719.0, SouthWest), (1009.0, 719.0, SouthEast),
-            (11.0, 300.0, West), (1009.0, 300.0, East),
-            (500.0, 21.0, North), (500.0, 719.0, South),
+            (11.0, 21.0, NorthWest),
+            (1009.0, 21.0, NorthEast),
+            (11.0, 719.0, SouthWest),
+            (1009.0, 719.0, SouthEast),
+            (11.0, 300.0, West),
+            (1009.0, 300.0, East),
+            (500.0, 21.0, North),
+            (500.0, 719.0, South),
         ] {
             assert_eq!(edge(r, Pos2::new(x, y)).map(|(d, _)| d), Some(d));
         }

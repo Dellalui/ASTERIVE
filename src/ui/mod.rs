@@ -222,8 +222,14 @@ impl Shell {
     }
 
     fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) {
-        if ui.add(egui::Button::new("Réglages").selected(self.state.page == Page::Settings)
-            .min_size(egui::Vec2::new(105.0, 38.0))).clicked() {
+        if ui
+            .add(
+                egui::Button::new("Réglages")
+                    .selected(self.state.page == Page::Settings)
+                    .min_size(egui::Vec2::new(105.0, 38.0)),
+            )
+            .clicked()
+        {
             self.state.select_page(Page::Settings);
         }
         ui.menu_button("Vue ▾", |ui| {
@@ -266,7 +272,10 @@ impl Shell {
             Page::Examples if width < 1000.0 => {
                 ui.menu_button(format!("{} ▾", self.state.example.title()), |ui| {
                     for example in Example::ALL {
-                        if ui.selectable_label(self.state.example == example, example.title()).clicked() {
+                        if ui
+                            .selectable_label(self.state.example == example, example.title())
+                            .clicked()
+                        {
                             self.state.select_example(example);
                             ui.close();
                         }
@@ -295,13 +304,19 @@ impl Shell {
                 });
             }
             Page::Performance => {
-                ui.menu_button(format!("Charge : {} ▾", model::STRESS_NAMES[self.stress_index]), |ui| {
-                    for (i, name) in model::STRESS_NAMES.iter().enumerate() {
-                        if ui.selectable_value(&mut self.stress_index, i, *name).clicked() {
-                            ui.close();
+                ui.menu_button(
+                    format!("Charge : {} ▾", model::STRESS_NAMES[self.stress_index]),
+                    |ui| {
+                        for (i, name) in model::STRESS_NAMES.iter().enumerate() {
+                            if ui
+                                .selectable_value(&mut self.stress_index, i, *name)
+                                .clicked()
+                            {
+                                ui.close();
+                            }
                         }
-                    }
-                });
+                    },
+                );
             }
             Page::Settings => {
                 ui.small("Application et moteur graphique");
@@ -543,7 +558,11 @@ impl Shell {
             if self.state.effective.valid() {
                 self.state.info("Contrôle local réussi", "Préférences effectives valides. Aucun contrôle de scène ou de shader n'est disponible.");
             } else {
-                self.state.error("Préférences hors limites", "Contrôle local échoué".into(), "Restaurer les valeurs par défaut.");
+                self.state.error(
+                    "Préférences hors limites",
+                    "Contrôle local échoué".into(),
+                    "Restaurer les valeurs par défaut.",
+                );
             }
         }
         if ui.button("Exemple d'erreur").clicked() {
