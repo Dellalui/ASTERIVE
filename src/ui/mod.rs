@@ -1,4 +1,5 @@
 mod diagrams;
+pub(crate) mod theme;
 
 use asterive::{
     catalog::Example,
@@ -11,13 +12,13 @@ use std::{path::PathBuf, time::Instant};
 const RED: Color32 = Color32::from_rgb(255, 112, 122);
 const GREEN: Color32 = Color32::from_rgb(82, 202, 151);
 const AMBER: Color32 = Color32::from_rgb(245, 188, 90);
-const CYAN: Color32 = diagrams::CYAN;
+const CYAN: Color32 = theme::ACCENT;
 
 pub fn dev(ui: &mut egui::Ui) {
     egui::Frame::new()
         .fill(Color32::from_rgb(86, 24, 36))
         .corner_radius(4)
-        .inner_margin(egui::Margin::symmetric(5, 2))
+        .inner_margin(egui::Margin::symmetric(6, 3))
         .show(ui, |ui| {
             ui.label(RichText::new("EN DEV").color(RED).strong().small());
         });
@@ -26,8 +27,8 @@ pub fn dev(ui: &mut egui::Ui) {
 fn dev_row(ui: &mut egui::Ui, title: &str, reason: &str) {
     ui.horizontal_wrapped(|ui| {
         dev(ui);
-        ui.add_enabled(false, egui::Label::new(title))
-            .on_disabled_hover_text(reason);
+        // A placeholder is explanatory text, not an enabled command.
+        ui.label(title).on_hover_text(reason);
     });
 }
 
@@ -55,6 +56,7 @@ pub struct Shell {
     stress_result: Option<(usize, f64)>,
     pub smoke: Option<super::Smoke>,
     appearance: Option<Preferences>,
+    logo: Option<egui::TextureHandle>,
     pub status: String,
 }
 
@@ -82,6 +84,7 @@ impl Shell {
             stress_result: None,
             smoke: smoke.then(super::Smoke::new),
             appearance: None,
+            logo: None,
             status: "Interface native · scène 3D en développement".into(),
         }
     }
@@ -92,105 +95,108 @@ impl Shell {
             return;
         }
         self.appearance = Some(preferences);
-        let mut visuals = if preferences.dark {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        };
-        if preferences.dark {
-            visuals.panel_fill = Color32::from_rgb(16, 25, 35);
-            visuals.window_fill = Color32::from_rgb(21, 33, 45);
-            visuals.extreme_bg_color = Color32::from_rgb(11, 19, 28);
-            visuals.faint_bg_color = Color32::from_rgb(23, 36, 48);
-            visuals.widgets.inactive.bg_fill = Color32::from_rgb(29, 45, 59);
-            visuals.widgets.hovered.bg_fill = Color32::from_rgb(37, 69, 87);
-            visuals.selection.bg_fill = Color32::from_rgb(24, 103, 137);
-        }
-        ctx.set_visuals(visuals);
-        ctx.set_zoom_factor(f32::from(preferences.scale_percent) / 100.0);
+        theme::apply(ctx, preferences);
     }
 
     pub fn draw(&mut self, ctx: &egui::Context) {
         self.appearance(ctx);
-        egui::TopBottomPanel::top("navigation").show(ctx, |ui| {
-            ui.add_space(5.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("A").size(30.0).strong().color(CYAN));
-                ui.vertical(|ui| {
-                    ui.label(RichText::new("ASTERIVE").size(21.0).strong());
-                    ui.small("Atelier graphique · v0.1.0-dev");
-                });
-                ui.separator();
-                for page in Page::ALL {
-                    if ui
-                        .selectable_label(self.state.page == page, page.title())
-                        .clicked()
-                    {
-                        self.state.select_page(page);
+        if self.logo.is_none() {
+            self.logo = Some(theme::logo_texture(ctx));
+        }
+        let width = ctx.content_rect().width();
+        egui::TopBottomPanel::top("navigation")
+            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(12, 6)))
+            .show(ctx, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(logo) = &self.logo {
+                        ui.image((logo.id(), egui::Vec2::splat(56.0)));
                     }
-                }
+                    ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("ASTERIVE").size(23.0).strong());
+                            ui.label(RichText::new("Engine").size(17.0));
+                        });
+                        ui.small("Atelier graphique · v0.1.0-dev");
+                    });
+                    ui.separator();
+                    for page in Page::ALL {
+                        if theme::nav(ui, page, self.state.page == page, width < 1100.0).clicked() {
+                            self.state.select_page(page);
+                        }
+                    }
+                });
             });
-            ui.add_space(5.0);
-        });
 
-        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.colored_label(GREEN, "● Interface active");
-                ui.separator();
-                dev(ui);
-                ui.label("Moteur 3D");
-                ui.separator();
-                ui.label(format!("Erreurs réelles : {}", self.state.real_errors()));
-                ui.separator();
-                ui.small(&self.status);
+        egui::TopBottomPanel::bottom("status")
+            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 4)))
+            .show(ctx, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(GREEN, "● Interface active");
+                    ui.separator();
+                    dev(ui);
+                    ui.label("Moteur 3D");
+                    ui.separator();
+                    let errors = self.state.real_errors();
+                    ui.colored_label(
+                        if errors > 0 { RED } else { ui.visuals().text_color() },
+                        format!("Erreurs réelles : {errors}"),
+                    );
+                    ui.separator();
+                    ui.small(&self.status);
+                });
             });
-        });
 
         if self.state.effective.console {
             egui::TopBottomPanel::bottom("console")
+                .frame(theme::panel(ctx))
                 .resizable(true)
-                .default_height(155.0)
-                .min_height(95.0)
-                .max_height(220.0)
+                .default_height(if width < 1000.0 { 145.0 } else { 205.0 })
+                .min_height(100.0)
+                .max_height(if width < 1000.0 { 160.0 } else { 285.0 })
                 .show(ctx, |ui| self.console(ui));
         }
 
-        // All six pages remain available when side panels no longer fit.
-        let wide = ctx.content_rect().width() >= 930.0;
-        if wide {
+        // At smaller logical widths, the catalog and preferences remain
+        // reachable through their dedicated pages without crowding the view.
+        if width >= 1000.0 {
             egui::SidePanel::left("project")
+                .frame(theme::panel(ctx))
                 .resizable(true)
-                .default_width(205.0)
-                .min_width(170.0)
-                .max_width(255.0)
+                .default_width(260.0)
+                .min_width(220.0)
+                .max_width(305.0)
                 .show(ctx, |ui| {
                     ScrollArea::vertical()
                         .id_salt("left_scroll")
                         .show(ui, |ui| self.sidebar(ui));
                 });
+        }
+        if width >= 1240.0 && self.state.page != Page::Settings {
             egui::SidePanel::right("parameters")
+                .frame(theme::panel(ctx))
                 .resizable(true)
-                .default_width(272.0)
-                .min_width(232.0)
-                .max_width(340.0)
+                .default_width(330.0)
+                .min_width(280.0)
+                .max_width(375.0)
                 .show(ctx, |ui| {
                     ScrollArea::vertical().id_salt("right_scroll").show(ui, |ui| {
                         ui.heading("Paramètres");
                         ui.small("Réglages disponibles et futurs");
                         ui.separator();
                         self.preferences(ui);
-                        ui.separator();
                         engine_settings(ui);
                         if self.state.effective.help {
-                            ui.separator();
-                            ui.label(RichText::new("À retenir").color(CYAN).strong());
-                            ui.label("Les options rouges ne sont pas encore reliées à un moteur. Les préférences d'interface, elles, sont fonctionnelles.");
+                            theme::card(ui, false).show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.label(RichText::new("À retenir").color(CYAN).strong());
+                                ui.label("Les options rouges ne sont pas encore reliées à un moteur. Les préférences d'interface, elles, sont fonctionnelles.");
+                            });
                         }
                     });
                 });
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().frame(theme::panel(ctx)).show(ctx, |ui| {
             match self.state.page {
                 Page::Editor => self.editor(ui),
                 page => {
@@ -222,64 +228,73 @@ impl Shell {
     }
 
     fn sidebar(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Projet");
-        dev_row(ui, "Nouveau projet", "Format de projet à définir");
-        dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
-        dev_row(ui, "Projets récents", "Historique non implémenté");
-        ui.separator();
-        ui.heading("Exemples");
+        theme::card(ui, false).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.heading("Projet");
+            dev_row(ui, "Nouveau projet", "Format de projet à définir");
+            dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
+            dev_row(ui, "Projets récents", "Historique non implémenté");
+        });
+        ui.add_space(5.0);
+        ui.heading("Exemples prêts à l'emploi");
+        ui.small("Schémas et futurs modules");
         for example in Example::ALL {
-            if ui
-                .selectable_label(
-                    self.state.example == example && self.state.page == Page::Examples,
-                    example.title(),
-                )
-                .clicked()
-            {
-                self.state.select_example(example);
-            }
-            ui.small(example.summary());
-            ui.horizontal_wrapped(|ui| {
-                if example.has_diagram() {
-                    ui.colored_label(GREEN, "Schéma 2D");
-                    ui.small("· 3D");
-                }
-                dev(ui);
+            let selected = self.state.example == example && self.state.page == Page::Examples;
+            theme::card(ui, selected).show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    theme::thumbnail(ui, example);
+                    ui.vertical(|ui| {
+                        if ui.selectable_label(selected, RichText::new(example.title()).strong()).clicked() {
+                            self.state.select_example(example);
+                        }
+                        ui.small(example.summary());
+                        ui.horizontal_wrapped(|ui| {
+                            if example.has_diagram() {
+                                ui.colored_label(GREEN, "Schéma 2D");
+                                ui.small("3D");
+                            }
+                            dev(ui);
+                        });
+                    });
+                });
             });
-            ui.add_space(5.0);
         }
-        ui.separator();
         if self.state.effective.help {
-            ui.label(RichText::new("Découvrir Asterive").color(CYAN).strong());
-            ui.label(
-                "Les exemples sont conçus pour comprendre les effets avant de les implémenter.",
-            );
-            if ui.button("Ouvrir le guide").clicked() {
-                self.state.select_page(Page::Learn);
-            }
+            ui.add_space(5.0);
+            theme::card(ui, false).show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.label(RichText::new("Découvrir Asterive").color(AMBER).strong());
+                ui.label("Les exemples permettent de comprendre les effets avant de les implémenter.");
+                if ui.add(theme::primary("Ouvrir le guide")).clicked() {
+                    self.state.select_page(Page::Learn);
+                }
+            });
         }
     }
 
     fn editor(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.heading("Atelier");
+        theme::card(ui, false).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.heading("Atelier");
+                ui.separator();
+                dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
+                dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
+                dev_row(ui, "Transformations", "Pas encore de scène");
+            });
             ui.separator();
-            dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
-            dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
-            dev_row(ui, "Sélection / transformation", "Pas encore de scène");
+            ui.horizontal_wrapped(|ui| {
+                let mut grid = self.state.effective.grid;
+                if ui.checkbox(&mut grid, "Grille 2D").changed() {
+                    self.state.effective.grid = grid;
+                    self.state.draft.grid = grid;
+                }
+                if ui.add(theme::primary("Ouvrir un exemple")).clicked() {
+                    self.state.select_page(Page::Examples);
+                }
+            });
         });
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            let mut grid = self.state.effective.grid;
-            if ui.checkbox(&mut grid, "Grille 2D").changed() {
-                self.state.effective.grid = grid;
-                self.state.draft.grid = grid;
-            }
-            if ui.button("Ouvrir un exemple").clicked() {
-                self.state.select_page(Page::Examples);
-            }
-        });
-        ui.add_space(6.0);
         diagrams::viewport(ui, self.state.effective.grid);
     }
 
@@ -365,9 +380,12 @@ impl Shell {
     }
 
     fn preferences(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new("Interface · actif")
-            .default_open(true)
-            .show(ui, |ui| {
+        theme::card(ui, false).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            egui::CollapsingHeader::new(RichText::new("Interface").strong())
+                .default_open(true)
+                .show(ui, |ui| {
+                ui.colored_label(GREEN, "Préférences actives");
                 ui.add(
                     egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125)
                         .text("Échelle (%)"),
@@ -380,7 +398,7 @@ impl Shell {
                     ui.colored_label(AMBER, "Modifications non appliquées");
                 }
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Appliquer").clicked() {
+                    if ui.add(theme::primary("Appliquer")).clicked() {
                         match self.state.apply() {
                             Ok(()) => self.status = "Préférences appliquées".into(),
                             Err(error) => self.state.error(
@@ -422,7 +440,8 @@ impl Shell {
                         ),
                     }
                 }
-            });
+                });
+        });
     }
 
     fn debug(&mut self, ui: &mut egui::Ui) {
@@ -528,49 +547,61 @@ impl Shell {
 
     fn console(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.strong("Console");
-            ui.selectable_value(&mut self.filter, None, "Tout");
-            ui.selectable_value(&mut self.filter, Some(Severity::Error), "Erreurs");
-            ui.selectable_value(&mut self.filter, Some(Severity::Warning), "Avertissements");
-            ui.selectable_value(&mut self.filter, Some(Severity::Info), "Infos");
+            ui.heading("Console");
+            ui.separator();
+            for (filter, title) in [
+                (None, "Tout"),
+                (Some(Severity::Error), "Erreurs"),
+                (Some(Severity::Warning), "Avertissements"),
+                (Some(Severity::Info), "Infos"),
+            ] {
+                let selected = self.filter == filter;
+                if ui.add(egui::Button::new(title).selected(selected)).clicked() {
+                    self.filter = filter;
+                }
+            }
             if ui.button("Effacer").clicked() {
                 self.state.clear();
             }
         });
-        ui.separator();
         ui.columns(2, |columns| {
-            ScrollArea::vertical()
-                .id_salt("log_rows")
-                .show(&mut columns[0], |ui| {
-                    for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
-                        if self.filter.is_some_and(|s| s != item.severity) {
-                            continue;
-                        }
-                        let color = match item.severity {
-                            Severity::Info => CYAN,
-                            Severity::Warning => AMBER,
-                            Severity::Error => RED,
-                        };
-                        let label = format!(
-                            "[{}{}] {}",
-                            item.severity.label(),
-                            if item.example { " · DÉMO" } else { "" },
-                            item.title
-                        );
-                        if ui
-                            .selectable_label(
+            theme::card(&columns[0], false).show(&mut columns[0], |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.label(RichText::new("Événements").strong());
+                ui.separator();
+                ScrollArea::vertical()
+                    .id_salt("log_rows")
+                    .show(ui, |ui| {
+                        for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
+                            if self.filter.is_some_and(|s| s != item.severity) {
+                                continue;
+                            }
+                            let color = match item.severity {
+                                Severity::Info => CYAN,
+                                Severity::Warning => AMBER,
+                                Severity::Error => RED,
+                            };
+                            let label = format!(
+                                "[{}{}] {}",
+                                item.severity.label(),
+                                if item.example { " · DÉMO" } else { "" },
+                                item.title
+                            );
+                            if ui.selectable_label(
                                 self.state.detail == Some(i),
                                 RichText::new(label).color(color),
-                            )
-                            .clicked()
-                        {
-                            self.state.detail = Some(i);
+                            ).clicked() {
+                                self.state.detail = Some(i);
+                            }
                         }
-                    }
-                });
-            ScrollArea::vertical()
-                .id_salt("log_detail")
-                .show(&mut columns[1], |ui| self.detail(ui));
+                    });
+            });
+            theme::card(&columns[1], false).show(&mut columns[1], |ui| {
+                ui.set_min_width(ui.available_width());
+                ScrollArea::vertical()
+                    .id_salt("log_detail")
+                    .show(ui, |ui| self.detail(ui));
+            });
         });
     }
 
@@ -669,16 +700,19 @@ fn engine_settings(ui: &mut egui::Ui) {
             &["LOD", "Culling", "Instancing", "Streaming"][..],
         ),
     ] {
-        ui.horizontal_wrapped(|ui| {
-            dev(ui);
-            ui.strong(title);
+        theme::card(ui, false).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            egui::CollapsingHeader::new(
+                RichText::new(format!("{title} · EN DEV"))
+                    .strong()
+                    .color(if ui.visuals().dark_mode { RED } else { Color32::from_rgb(150, 34, 48) }),
+            )
+                .default_open(false)
+                .show(ui, |ui| {
+                    for item in items {
+                        dev_row(ui, item, "Paramètre du moteur 3D : indisponible");
+                    }
+                });
         });
-        egui::CollapsingHeader::new(format!("Détails : {title}"))
-            .default_open(false)
-            .show(ui, |ui| {
-                for item in items {
-                    dev_row(ui, item, "Paramètre du moteur 3D : indisponible");
-                }
-            });
     }
 }

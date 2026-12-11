@@ -21,6 +21,7 @@ fn main() -> eframe::Result {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
             .with_title("ASTERIVE Engine | Atelier graphique")
+            .with_icon(Arc::new(ui::theme::icon()))
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([960.0, 640.0]),
         persist_window: false,
@@ -63,7 +64,7 @@ impl eframe::App for Shell {
     }
 }
 
-const CAPTURES: [(Page, Option<Example>, &str); 8] = [
+const CAPTURES: [(Page, Option<Example>, &str); 10] = [
     (Page::Editor, None, "editor"),
     (Page::Examples, Some(Example::Geometry), "geometry"),
     (Page::Examples, Some(Example::Lighting), "lighting"),
@@ -72,6 +73,8 @@ const CAPTURES: [(Page, Option<Example>, &str); 8] = [
     (Page::Debug, None, "debug"),
     (Page::Performance, None, "performance"),
     (Page::Settings, None, "settings"),
+    (Page::Settings, None, "settings-light"),
+    (Page::Editor, None, "editor-compact"),
 ];
 
 pub struct Smoke {
@@ -114,11 +117,20 @@ impl Smoke {
             return;
         }
         if self.frames == 0 {
-            let (page, example, _) = CAPTURES[self.stage];
+            let (page, example, name) = CAPTURES[self.stage];
             if let Some(example) = example {
                 shell.state.select_example(example);
             }
             shell.state.select_page(page);
+            if name == "settings-light" {
+                shell.state.effective.dark = false;
+                shell.state.draft = shell.state.effective;
+            } else if name == "editor-compact" {
+                shell.state.effective.dark = true;
+                shell.state.effective.scale_percent = 125;
+                shell.state.draft = shell.state.effective;
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(960.0, 720.0)));
+            }
         }
     }
 
@@ -151,6 +163,16 @@ fn check_capture(image: &ColorImage, name: &str) {
         red >= 40,
         "Red EN DEV markers absent in {name}: {red} pixels"
     );
+    // Branding must actually be rendered in the upper-left header, not
+    // merely embedded as an unused asset.
+    let logo_blue = (0..image.size[1].min(110))
+        .flat_map(|y| (0..image.size[0].min(105)).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let p = image.pixels[y * image.size[0] + x];
+            p.b() > 110 && p.b() > p.r().saturating_add(55) && p.g() > 65
+        })
+        .count();
+    assert!(logo_blue >= 70, "Asterive logo not visible in {name}: {logo_blue}");
     std::fs::create_dir_all("test-output/ui-smoke").expect("create output directory");
     let file = std::fs::File::create(format!("test-output/ui-smoke/{name}.ppm"))
         .expect("create screenshot");
@@ -162,7 +184,7 @@ fn check_capture(image: &ColorImage, name: &str) {
             .expect("PPM pixel");
     }
     writer.flush().expect("flush screenshot");
-    println!("ASTERIVE_UI_CAPTURE {name} red_pixels={red}");
+    println!("ASTERIVE_UI_CAPTURE {name} red_pixels={red} logo_pixels={logo_blue}");
 }
 
 #[cfg(test)]
@@ -174,7 +196,15 @@ mod tests {
     fn all_pages_render_headlessly_at_desktop_and_compact_sizes() {
         let ctx = egui::Context::default();
         let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
-        for size in [[1440.0, 900.0], [800.0, 640.0]] {
+        for (size, dark, scale) in [
+            ([1440.0, 900.0], true, 100),
+            ([800.0, 640.0], true, 100),
+            ([1440.0, 900.0], false, 100),
+            ([960.0, 720.0], true, 125),
+        ] {
+            shell.state.effective.dark = dark;
+            shell.state.effective.scale_percent = scale;
+            shell.state.draft = shell.state.effective;
             for page in Page::ALL {
                 shell.state.select_page(page);
                 let output = ctx.run(

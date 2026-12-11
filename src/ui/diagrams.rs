@@ -1,6 +1,6 @@
 //! Small, interactive educational drawings, not the future 3D renderer.
 use asterive::catalog::{Example, lambert};
-use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 
 pub const CYAN: Color32 = Color32::from_rgb(63, 206, 232);
 pub const GOLD: Color32 = Color32::from_rgb(245, 188, 90);
@@ -10,12 +10,13 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
     let (rect, _) = ui.allocate_exact_size(
         Vec2::new(
             ui.available_width().max(1.0),
-            ui.available_height().max(180.0),
+            ui.available_height().max(100.0),
         ),
         Sense::hover(),
     );
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, VIEW);
+    painter.rect_filled(rect, 8.0, VIEW);
+    painter.rect_stroke(rect, 8.0, Stroke::new(1.0_f32, super::theme::BORDER), StrokeKind::Inside);
     if grid {
         let color = Color32::from_rgb(24, 40, 54);
         let mut x = rect.left();
@@ -47,28 +48,29 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
     let center = rect.center();
     let panel = Rect::from_center_size(
         center,
-        Vec2::new((rect.width().min(330.0) - 12.0).max(1.0), 96.0),
+        Vec2::new((rect.width().min(370.0) - 12.0).max(1.0), 112.0),
     );
-    painter.rect_filled(panel, 6.0, Color32::from_rgb(18, 30, 42));
+    painter.rect_filled(panel, 9.0, Color32::from_rgb(19, 34, 47));
+    painter.rect_stroke(panel, 9.0, Stroke::new(1.0_f32, super::theme::BORDER), StrokeKind::Inside);
     painter.text(
-        center + Vec2::new(0.0, -23.0),
+        center + Vec2::new(0.0, -30.0),
         egui::Align2::CENTER_CENTER,
         "SCÈNE VIERGE",
-        FontId::proportional(21.0),
+        FontId::proportional(24.0),
         Color32::WHITE,
     );
     painter.text(
-        center + Vec2::new(0.0, 3.0),
+        center + Vec2::new(0.0, 2.0),
         egui::Align2::CENTER_CENTER,
         "EN DEV · Renderer 3D",
         FontId::proportional(16.0),
         Color32::from_rgb(255, 104, 115),
     );
     painter.text(
-        center + Vec2::new(0.0, 27.0),
+        center + Vec2::new(0.0, 30.0),
         egui::Align2::CENTER_CENTER,
         "Grille d'interface 2D uniquement",
-        FontId::proportional(12.0),
+        FontId::proportional(14.0),
         Color32::LIGHT_GRAY,
     );
 }

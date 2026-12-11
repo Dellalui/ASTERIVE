@@ -70,3 +70,7 @@ La couche plateforme isole les événements de fenêtre et d'entrée ; le render
 ## 6. Décisions A00
 
 Documenter sous `docs/decisions/` la pile choisie, les versions compatibles, le contrat de rendu, les cibles matérielles et les compromis de licence. Les décisions importantes et difficiles à inverser exigent validation. Ne pas surarchitecturer le projet avant le premier rendu.
+
+### Présentation de l'interface
+
+`src/ui/theme.rs` centralise palette, typographie, boutons, cartes, vignettes et logo. La texture du logo est créée une fois par instance de l'interface et réutilisée ; la même image intégrée sert d'icône de fenêtre. La présentation est séparée des données d'état. Aucun changement de pile graphique, de dépendance ou de format de préférences.

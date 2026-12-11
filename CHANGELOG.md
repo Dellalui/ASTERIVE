@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié — harmonisation visuelle
+
+- Logo de la maquette, intégré à l'en-tête et à l'icône de fenêtre.
+- Onglets, cartes d'exemples, paramètres et console redessinés ; texte plus lisible.
+- Disposition adaptative, thèmes clair et sombre conservés ; aucun rendu 3D fictif.
+- Deux tests supplémentaires et dix captures de contrôle prévues.
+
 ## Non publié — compatibilité compilateur
 
 - Huit épaisseurs de trait explicitement f32, sans changement de rendu.

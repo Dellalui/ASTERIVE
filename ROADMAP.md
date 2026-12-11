@@ -5,7 +5,8 @@ Les étapes moteur 3D restent à faire ; l'interface native initiale est codée.
 | ID | Priorité | Étape | Critère de sortie |
 |---|---|---|---|
 | A00 | P0 | Choisir et figer la pile Rust | Décision documentée, dépendances vérifiées, environnement de référence |
-| A00-UI | P0 | Coquille native et menus V0.1.0-dev | Six espaces, états EN DEV, schémas pédagogiques, préférences et tests de rendu de la fenêtre ; CI à vérifier |
+| A00-UI | P0 | Coquille native et menus V0.1.0-dev | Six espaces, états EN DEV, schémas pédagogiques, préférences et tests de rendu de la fenêtre ; CI initiale réussie |
+| A00-UI-VIS | P0 | Harmonisation avec la maquette | Logo, ergonomie, contraste, disposition adaptative, captures et validation utilisateur |
 | A01 | P0 | Fenêtre native et cycle de vie | Premier rendu, redimensionnement, fermeture, erreurs de surface gérées |
 | A02 | P0 | Scène simple et caméra | Triangle puis cube/plan, profondeur, navigation stable et contrôlable |
 | A03 | P0 | Paramètres graphiques | Menu réellement fonctionnel, validation, profils et persistance, restauration |

@@ -37,3 +37,7 @@ Exports JSON versionnés : version du moteur/commit, plateforme, GPU/pilote si c
 ### Compatibilité compilateur
 
 Le noyau et le binaire utilisent deny(future_incompatible) pour transformer les avertissements d'incompatibilité future du code Asterive en erreurs. Les tests existants et le contrôle rustfmt restent actifs. Ne pas contourner ces contrôles par allow ou suppression de tests.
+
+### Contrôle de l'harmonisation visuelle
+
+Les tests du thème contrôlent le décodage et la transparence du logo, la présence du bleu, le respect du thème clair/sombre et la taille minimale du texte et des commandes. Le test headless parcourt les mêmes pages et exemples aux tailles précédentes, plus un thème clair et une configuration à 125 %. Le smoke natif conserve les huit vues historiques et ajoute les captures settings-light et editor-compact (125 % et fenêtre 960 × 720 demandée). Chaque image doit contenir au moins 40 pixels rouges des indicateurs de développement et 70 pixels bleus dans la zone de marque en haut à gauche ; ces seuils sont des contrôles de présence, pas une comparaison pixel à pixel ni une certification de fidélité à la maquette. Les dix captures PPM sont exportées comme artefact CI.
