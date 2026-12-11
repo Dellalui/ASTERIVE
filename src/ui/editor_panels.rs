@@ -1,6 +1,6 @@
 //! Empty scene and project panels, reused in every dock or floating viewport.
-use eframe::egui::{self, RichText};
 use super::{dev, dev_row, theme};
+use eframe::egui::{self, RichText};
 
 fn section(ui: &mut egui::Ui, title: &str) {
     let heading = ui.painter().layout_no_wrap(
@@ -100,7 +100,14 @@ pub(crate) fn files(ui: &mut egui::Ui) {
     ui.strong("Aucun projet ouvert");
     theme::well(ui).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        for kind in ["Scènes", "Code Rust", "Shaders WGSL", "Textures", "Modèles", "Ressources"] {
+        for kind in [
+            "Scènes",
+            "Code Rust",
+            "Shaders WGSL",
+            "Textures",
+            "Modèles",
+            "Ressources",
+        ] {
             ui.label(format!(">  {kind}"))
                 .on_hover_text("Catégorie prévue, pas un dossier existant.");
         }
@@ -108,4 +115,3 @@ pub(crate) fn files(ui: &mut egui::Ui) {
     ui.small("Gestion des fichiers : EN DEV")
         .on_hover_text("Les fichiers liés au projet et la création de modules, structures et scripts seront disponibles après implémentation du modèle de projet.");
 }
-

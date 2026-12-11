@@ -139,7 +139,10 @@ impl Smoke {
             if name == "settings-light" {
                 shell.state.effective.dark = false;
                 shell.state.draft = shell.state.effective;
-            } else if matches!(name, "engine-settings" | "stress-dock" | "floating-engine" | "redocked-top") {
+            } else if matches!(
+                name,
+                "engine-settings" | "stress-dock" | "floating-engine" | "redocked-top"
+            ) {
                 use ui::dock_layout::{Dock, Place, Zone};
                 shell.state.effective.dark = true;
                 shell.state.draft = shell.state.effective;
@@ -147,7 +150,10 @@ impl Smoke {
                     "engine-settings" => shell.panels.layout.open(Dock::Engine),
                     "stress-dock" => shell.panels.layout.open(Dock::Stress),
                     "floating-engine" => shell.panels.layout.move_to(Dock::Engine, Place::Floating),
-                    "redocked-top" => shell.panels.layout.move_to(Dock::Engine, Place::Docked(Zone::Top)),
+                    "redocked-top" => shell
+                        .panels
+                        .layout
+                        .move_to(Dock::Engine, Place::Docked(Zone::Top)),
                     _ => unreachable!(),
                 }
             } else if name == "editor-compact-properties" {
@@ -478,12 +484,16 @@ mod tests {
             let wide = size[0] >= 1240.0;
             for page in Page::ALL {
                 let ctx = egui::Context::default();
-                let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+                let mut shell =
+                    Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
                 shell.state.select_page(page);
                 let mut labels = Vec::new();
                 for _ in 0..4 {
                     let output = ctx.run(
-                        RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))), ..Default::default() },
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                            ..Default::default()
+                        },
                         |ctx| shell.draw(ctx),
                     );
                     labels.clear();
@@ -496,7 +506,10 @@ mod tests {
                 assert_eq!(has("Projet"), editor);
                 assert_eq!(has("Scène"), editor);
                 assert_eq!(has("Préférences actives"), page == Page::Settings);
-                assert_eq!(has("Exemples prêts à l'emploi"), page == Page::Examples && size[0] >= 1000.0);
+                assert_eq!(
+                    has("Exemples prêts à l'emploi"),
+                    page == Page::Examples && size[0] >= 1000.0
+                );
                 assert_eq!(has("Laboratoire d'exemples"), page == Page::Examples);
                 assert_eq!(has("Aucun projet ouvert"), editor && wide);
                 assert_eq!(has("Aucun élément sélectionné"), editor && wide);
@@ -532,7 +545,10 @@ mod tests {
             let mut labels = Vec::new();
             for _ in 0..4 {
                 let output = ctx.run(
-                    RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))), ..Default::default() },
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                        ..Default::default()
+                    },
                     |ctx| shell.draw(ctx),
                 );
                 labels.clear();
@@ -549,11 +565,23 @@ mod tests {
             (Dock::Files, "Aucun projet ouvert"),
         ] {
             shell.panels.open(dock, true);
-            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            assert!(
+                paint(&mut shell, [1440.0, 900.0])
+                    .iter()
+                    .any(|s| s == title)
+            );
             shell.panels.toggle(dock, true);
-            assert!(!paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            assert!(
+                !paint(&mut shell, [1440.0, 900.0])
+                    .iter()
+                    .any(|s| s == title)
+            );
             shell.panels.toggle(dock, true);
-            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            assert!(
+                paint(&mut shell, [1440.0, 900.0])
+                    .iter()
+                    .any(|s| s == title)
+            );
         }
         let before = shell.panels.layout.clone();
         shell.panels.toggle(Dock::Properties, false);
@@ -562,7 +590,11 @@ mod tests {
         assert!(!labels.iter().any(|s| s == "Aucun élément dans la scène."));
         assert_eq!(shell.panels.layout, before);
         shell.state.select_page(Page::Examples);
-        assert!(!paint(&mut shell, [800.0, 640.0]).iter().any(|s| s == "Aucun élément sélectionné"));
+        assert!(
+            !paint(&mut shell, [800.0, 640.0])
+                .iter()
+                .any(|s| s == "Aucun élément sélectionné")
+        );
     }
 
     fn menu_target(output: &egui::FullOutput, label: &str) -> Pos2 {
@@ -668,20 +700,38 @@ mod tests {
             output = menu_click(&ctx, &mut shell, &output, destination);
             assert_eq!(shell.state.page, page);
         }
-        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Debug));
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Bottom),
+            Some(Dock::Debug)
+        );
         let bottom = shell.panels.rects[Zone::Bottom as usize].unwrap();
         let pos = header_menu_target(&output, bottom, "Perf.");
         output = menu_click_at(&ctx, &mut shell, pos, "Perf.");
-        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Performance));
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Bottom),
+            Some(Dock::Performance)
+        );
         let pos = header_menu_target(&output, bottom, "Stress");
         output = menu_click_at(&ctx, &mut shell, pos, "Stress");
-        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Stress));
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Bottom),
+            Some(Dock::Stress)
+        );
         let output = menu_click(&ctx, &mut shell, &output, "Exécuter le stress interface");
-        assert!(shell.state.diagnostics.iter().any(|item| item.title == "Stress interface terminé"));
+        assert!(
+            shell
+                .state
+                .diagnostics
+                .iter()
+                .any(|item| item.title == "Stress interface terminé")
+        );
         let right = shell.panels.rects[Zone::Right as usize].unwrap();
         let pos = header_menu_target(&output, right, "Moteur");
         let _ = menu_click_at(&ctx, &mut shell, pos, "Moteur");
-        assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Engine));
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Right),
+            Some(Dock::Engine)
+        );
         let filter = shell.layout.unwrap().filter.unwrap().center();
         let mut output = menu_click_at(&ctx, &mut shell, filter, "Fenêtres");
         output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
@@ -690,23 +740,49 @@ mod tests {
         output = menu_click(&ctx, &mut shell, &output, "Afficher le journal");
         assert!(!shell.state.effective.console);
         let _ = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
-        assert_eq!(shell.panels.layout.selected(Zone::Left), Some(Dock::Hierarchy));
-        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
-            key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Left),
+            Some(Dock::Hierarchy)
+        );
+        let _ = menu_frame(
+            &ctx,
+            &mut shell,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let settings = shell.layout.unwrap().settings.center();
         let _ = menu_click_at(&ctx, &mut shell, settings, "Réglages");
         assert_eq!(shell.state.page, Page::Settings);
     }
 
-    fn drag_tab(ctx: &egui::Context, shell: &mut Shell, start: Pos2, end: Pos2) -> egui::FullOutput {
+    fn drag_tab(
+        ctx: &egui::Context,
+        shell: &mut Shell,
+        start: Pos2,
+        end: Pos2,
+    ) -> egui::FullOutput {
         let button = |pos, pressed| egui::Event::PointerButton {
-            pos, pressed, button: egui::PointerButton::Primary, modifiers: egui::Modifiers::NONE,
+            pos,
+            pressed,
+            button: egui::PointerButton::Primary,
+            modifiers: egui::Modifiers::NONE,
         };
-        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(start), button(start, true)]);
-        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(start.lerp(end, 0.25))]);
+        let _ = menu_frame(
+            ctx,
+            shell,
+            vec![egui::Event::PointerMoved(start), button(start, true)],
+        );
+        let _ = menu_frame(
+            ctx,
+            shell,
+            vec![egui::Event::PointerMoved(start.lerp(end, 0.25))],
+        );
         let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(end)]);
         let _ = menu_frame(ctx, shell, Vec::new());
         let _ = menu_frame(ctx, shell, vec![button(end, false)]);
@@ -725,7 +801,10 @@ mod tests {
         let right = shell.panels.rects[Zone::Right as usize].unwrap();
         let start = header_menu_target(&output, files, "Fichiers");
         let output = drag_tab(&ctx, &mut shell, start, right.center());
-        assert_eq!(shell.panels.layout.place(Dock::Files), Place::Docked(Zone::Right));
+        assert_eq!(
+            shell.panels.layout.place(Dock::Files),
+            Place::Docked(Zone::Right)
+        );
         assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Files));
         let right = shell.panels.rects[Zone::Right as usize].unwrap();
         let start = header_menu_target(&output, right, "Fichiers");
@@ -733,7 +812,10 @@ mod tests {
         let output = drag_tab(&ctx, &mut shell, start, scene);
         assert_eq!(shell.panels.layout.place(Dock::Files), Place::Floating);
         let _ = menu_click(&ctx, &mut shell, &output, "Ré-ancrer");
-        assert_eq!(shell.panels.layout.place(Dock::Files), Place::Docked(Zone::Right));
+        assert_eq!(
+            shell.panels.layout.place(Dock::Files),
+            Place::Docked(Zone::Right)
+        );
         assert_layout(shell.layout.unwrap(), ctx.content_rect());
     }
 
@@ -750,7 +832,10 @@ mod tests {
         let _ = menu_click_at(&ctx, &mut shell, pos, "Propriétés");
         assert_eq!(shell.panels.peek, Some(Zone::Right));
         assert!(shell.panels.layout.collapsed[Zone::Right as usize]);
-        assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Properties));
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Right),
+            Some(Dock::Properties)
+        );
         let pos = shell.layout.unwrap().workspace.center();
         let _ = menu_click_at(&ctx, &mut shell, pos, "Scène");
         assert_eq!(shell.panels.peek, None);
@@ -767,7 +852,10 @@ mod tests {
         let output = menu_frame(&ctx, &mut shell, Vec::new());
         assert_eq!(shell.panels.layout.place(Dock::Engine), Place::Native);
         let _ = menu_click(&ctx, &mut shell, &output, "Ré-ancrer");
-        assert_eq!(shell.panels.layout.place(Dock::Engine), Place::Docked(Zone::Right));
+        assert_eq!(
+            shell.panels.layout.place(Dock::Engine),
+            Place::Docked(Zone::Right)
+        );
         assert_eq!(shell.state.page, Page::Editor);
         assert_layout(shell.layout.unwrap(), ctx.content_rect());
     }

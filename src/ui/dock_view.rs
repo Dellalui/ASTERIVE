@@ -1,6 +1,6 @@
 //! One renderer for docked, embedded floating and native tool windows.
-use super::{Shell, diagrams, editor_panels, theme};
 use super::dock_layout::{Dock, Place, Plan, Zone};
+use super::{Shell, diagrams, editor_panels, theme};
 use eframe::egui::{self, Color32, CursorIcon, Id, Pos2, Rect, ScrollArea, Sense, Stroke, Vec2};
 
 impl Shell {
@@ -37,7 +37,10 @@ impl Shell {
                 self.panels.layout.plan(area)
             }
         } else {
-            Plan { zones: [None; 5], scene: area }
+            Plan {
+                zones: [None; 5],
+                scene: area,
+            }
         };
         self.panels.rects = plan.zones;
         let scene_rect = plan.scene.shrink(4.0);
@@ -66,7 +69,9 @@ impl Shell {
 
     fn dock_group(&mut self, ui: &mut egui::Ui, zone: Zone, rect: Rect) {
         let members: Vec<_> = self.panels.layout.group(zone).collect();
-        let Some(active) = self.panels.layout.selected(zone) else { return; };
+        let Some(active) = self.panels.layout.selected(zone) else {
+            return;
+        };
         let surface = match zone {
             Zone::Left => theme::Surface::Elements,
             Zone::LeftLower => theme::Surface::Files,
@@ -74,7 +79,11 @@ impl Shell {
             Zone::Top => theme::Surface::Header,
             Zone::Bottom => theme::Surface::Journal,
         };
-        ui.painter_at(rect).add(theme::surface_gradient(rect, ui.visuals().dark_mode, surface));
+        ui.painter_at(rect).add(theme::surface_gradient(
+            rect,
+            ui.visuals().dark_mode,
+            surface,
+        ));
         let content = rect.shrink(7.0);
         let mut child = ui.new_child(
             egui::UiBuilder::new()
@@ -94,12 +103,14 @@ impl Shell {
             .show(&mut child, |ui| {
                 ui.horizontal(|ui| {
                     for dock in members {
-                        let tab = ui.add(
-                            egui::Button::new(dock.tab())
-                                .selected(active == dock)
-                                .frame_when_inactive(false)
-                                .sense(Sense::click_and_drag()),
-                        ).on_hover_text(dock.title());
+                        let tab = ui
+                            .add(
+                                egui::Button::new(dock.tab())
+                                    .selected(active == dock)
+                                    .frame_when_inactive(false)
+                                    .sense(Sense::click_and_drag()),
+                            )
+                            .on_hover_text(dock.title());
                         if tab.clicked() {
                             if self.panels.layout.collapsed[zone as usize] {
                                 self.panels.layout.active[zone as usize] = dock;
@@ -115,7 +126,8 @@ impl Shell {
                         tab.context_menu(|ui| self.dock_options(ui, dock, Some(zone)));
                     }
                     ui.menu_button("...", |ui| self.dock_options(ui, active, Some(zone)))
-                        .response.on_hover_text("Ancrage, détachement, repli et fermeture");
+                        .response
+                        .on_hover_text("Ancrage, détachement, repli et fermeture");
                 });
             });
         if !self.panels.layout.collapsed[zone as usize] || self.panels.peek == Some(zone) {
@@ -149,7 +161,14 @@ impl Shell {
         }
         if let Some(zone) = zone {
             let collapsed = &mut self.panels.layout.collapsed[zone as usize];
-            if ui.button(if *collapsed { "Épingler / développer" } else { "Replier le groupe" }).clicked() {
+            if ui
+                .button(if *collapsed {
+                    "Épingler / développer"
+                } else {
+                    "Replier le groupe"
+                })
+                .clicked()
+            {
                 *collapsed = !*collapsed;
                 self.panels.peek = None;
                 ui.close();
@@ -157,7 +176,9 @@ impl Shell {
         }
         if ui.button("Fermer le panneau").clicked() {
             self.panels.layout.move_to(dock, Place::Hidden);
-            if self.panels.compact == Some(dock) { self.panels.compact = None; }
+            if self.panels.compact == Some(dock) {
+                self.panels.compact = None;
+            }
             ui.close();
         }
     }
@@ -187,15 +208,31 @@ impl Shell {
         let lower = plan.zones[Zone::LeftLower as usize];
         if let Some(rect) = left.or(lower) {
             let x = rect.right();
-            self.resize_handle(ui, area, Zone::Left, "editor_elements",
-                Pos2::new(x, area.top()), Pos2::new(x, area.bottom()));
+            self.resize_handle(
+                ui,
+                area,
+                Zone::Left,
+                "editor_elements",
+                Pos2::new(x, area.top()),
+                Pos2::new(x, area.bottom()),
+            );
         }
         if let (Some(_), Some(rect)) = (left, lower) {
             let y = rect.top();
-            self.resize_handle(ui, area, Zone::LeftLower, "editor_files",
-                Pos2::new(rect.left(), y), Pos2::new(rect.right(), y));
+            self.resize_handle(
+                ui,
+                area,
+                Zone::LeftLower,
+                "editor_files",
+                Pos2::new(rect.left(), y),
+                Pos2::new(rect.right(), y),
+            );
         }
-        for (zone, id) in [(Zone::Right, "editor_properties"), (Zone::Top, "editor_top"), (Zone::Bottom, "editor_bottom")] {
+        for (zone, id) in [
+            (Zone::Right, "editor_properties"),
+            (Zone::Top, "editor_top"),
+            (Zone::Bottom, "editor_bottom"),
+        ] {
             if let Some(rect) = plan.zones[zone as usize] {
                 let (a, b) = match zone {
                     Zone::Right => (rect.left_top(), rect.left_bottom()),
@@ -208,13 +245,26 @@ impl Shell {
         }
     }
 
-    fn resize_handle(&mut self, ui: &egui::Ui, area: Rect, zone: Zone, name: &str, a: Pos2, b: Pos2) {
+    fn resize_handle(
+        &mut self,
+        ui: &egui::Ui,
+        area: Rect,
+        zone: Zone,
+        name: &str,
+        a: Pos2,
+        b: Pos2,
+    ) {
         let hit = Rect::from_two_pos(a, b).expand(4.0);
         let response = ui.interact(hit, Id::new(name).with("__resize"), Sense::drag());
         let vertical = matches!(zone, Zone::Left | Zone::Right);
         if response.hovered() || response.dragged() {
-            ui.ctx().set_cursor_icon(if vertical { CursorIcon::ResizeHorizontal } else { CursorIcon::ResizeVertical });
-            ui.painter().line_segment([a, b], Stroke::new(1.0_f32, theme::ACCENT));
+            ui.ctx().set_cursor_icon(if vertical {
+                CursorIcon::ResizeHorizontal
+            } else {
+                CursorIcon::ResizeVertical
+            });
+            ui.painter()
+                .line_segment([a, b], Stroke::new(1.0_f32, theme::ACCENT));
         }
         if response.dragged() {
             if let Some(pos) = response.interact_pointer_pos() {
@@ -233,13 +283,17 @@ impl Shell {
     }
 
     fn finish_dock_drag(&mut self, ui: &egui::Ui, area: Rect, plan: &Plan) {
-        let Some(dock) = self.panels.dragging else { return; };
-        let (pos, released, down, escape) = ui.input(|input| (
-            input.pointer.interact_pos(),
-            input.pointer.button_released(egui::PointerButton::Primary),
-            input.pointer.primary_down(),
-            input.key_pressed(egui::Key::Escape),
-        ));
+        let Some(dock) = self.panels.dragging else {
+            return;
+        };
+        let (pos, released, down, escape) = ui.input(|input| {
+            (
+                input.pointer.interact_pos(),
+                input.pointer.button_released(egui::PointerButton::Primary),
+                input.pointer.primary_down(),
+                input.key_pressed(egui::Key::Escape),
+            )
+        });
         if escape {
             self.panels.dragging = None;
             return;
@@ -248,12 +302,28 @@ impl Shell {
             let target = plan.target(area, pos);
             if let Place::Docked(zone) = target {
                 let rect = plan.preview(area, zone).intersect(area);
-                ui.painter().rect_filled(rect, 5.0, Color32::from_rgba_unmultiplied(44, 166, 220, 48));
-                ui.painter().rect_stroke(rect, 5.0, Stroke::new(1.5_f32, theme::ACCENT), egui::StrokeKind::Inside);
+                ui.painter().rect_filled(
+                    rect,
+                    5.0,
+                    Color32::from_rgba_unmultiplied(44, 166, 220, 48),
+                );
+                ui.painter().rect_stroke(
+                    rect,
+                    5.0,
+                    Stroke::new(1.5_f32, theme::ACCENT),
+                    egui::StrokeKind::Inside,
+                );
             } else if area.contains(pos) {
                 let r = Rect::from_center_size(pos, Vec2::new(140.0, 34.0)).intersect(area);
-                ui.painter().rect_filled(r, 5.0, Color32::from_rgba_unmultiplied(26, 64, 87, 220));
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "Détacher", egui::FontId::proportional(13.0), Color32::WHITE);
+                ui.painter()
+                    .rect_filled(r, 5.0, Color32::from_rgba_unmultiplied(26, 64, 87, 220));
+                ui.painter().text(
+                    r.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "Détacher",
+                    egui::FontId::proportional(13.0),
+                    Color32::WHITE,
+                );
             }
             if released {
                 self.panels.layout.move_to(dock, target);
@@ -269,7 +339,15 @@ impl Shell {
 
     pub(super) fn draw_floating_tools(&mut self, ctx: &egui::Context, wide: bool) {
         let tools: Vec<_> = if wide {
-            Dock::ALL.into_iter().filter(|dock| matches!(self.panels.layout.place(*dock), Place::Floating | Place::Native)).collect()
+            Dock::ALL
+                .into_iter()
+                .filter(|dock| {
+                    matches!(
+                        self.panels.layout.place(*dock),
+                        Place::Floating | Place::Native
+                    )
+                })
+                .collect()
         } else {
             self.panels.compact.into_iter().collect()
         };
@@ -290,10 +368,13 @@ impl Shell {
                             self.panels.layout.move_to(dock, Place::Hidden);
                             self.panels.compact = None;
                         } else {
-                            egui::CentralPanel::default().frame(theme::panel(ctx)).show(ctx, |ui| {
-                                self.floating_toolbar(ui, dock);
-                                self.dock_body(ui, dock);
-                            });
+                            egui::CentralPanel::default().frame(theme::panel(ctx)).show(
+                                ctx,
+                                |ui| {
+                                    self.floating_toolbar(ui, dock);
+                                    self.dock_body(ui, dock);
+                                },
+                            );
                         }
                     },
                 );

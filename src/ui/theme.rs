@@ -311,12 +311,7 @@ fn text_control(ui: &mut egui::Ui, title: &str, selected: bool, dropdown: bool) 
         .layout_no_wrap(title.to_owned(), FontId::proportional(14.0), color);
     // Only dropdowns reserve room for the disclosure arrow.
     let extra = if dropdown { 30.0 } else { 16.0 };
-    let response = flat_control(
-        ui,
-        Vec2::new(galley.size().x + extra, 26.0),
-        title,
-        false,
-    );
+    let response = flat_control(ui, Vec2::new(galley.size().x + extra, 26.0), title, false);
     let r = response.rect;
     ui.painter().galley(
         egui::pos2(r.left() + 8.0, r.center().y - galley.size().y * 0.5),

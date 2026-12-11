@@ -10,8 +10,8 @@ use asterive::{
     model::{self, Page, Severity, State, Workspace},
     settings::Preferences,
 };
-use eframe::egui::{self, Color32, RichText, ScrollArea};
 use dock_layout::{Dock, DockLayout, EditorPanels, Place};
+use eframe::egui::{self, Color32, RichText, ScrollArea};
 use std::{path::PathBuf, time::Instant};
 
 const RED: Color32 = Color32::from_rgb(255, 112, 122);
@@ -139,7 +139,10 @@ impl Shell {
             smoke: smoke.then(super::Smoke::new),
             appearance: None,
             logo: None,
-            panels: EditorPanels { layout, ..Default::default() },
+            panels: EditorPanels {
+                layout,
+                ..Default::default()
+            },
             layout_path,
             saved_layout,
             layout_needs_save,
@@ -242,7 +245,9 @@ impl Shell {
                             .show(ui, |ui| match page {
                                 Page::Examples => self.examples(ui),
                                 Page::Learn => self.learn(ui),
-                                Page::Debug | Page::Performance => unreachable!("tools route to editor"),
+                                Page::Debug | Page::Performance => {
+                                    unreachable!("tools route to editor")
+                                }
                                 Page::Settings => self.settings_page(ui),
                                 Page::Editor => unreachable!(),
                             });
@@ -286,7 +291,11 @@ impl Shell {
         self.layout_needs_save = false;
         if let Some(path) = &self.layout_path {
             if let Err(error) = self.saved_layout.save(path) {
-                self.state.error("Disposition non enregistrée", error, "Vérifier les droits d'écriture du dossier de lancement.");
+                self.state.error(
+                    "Disposition non enregistrée",
+                    error,
+                    "Vérifier les droits d'écriture du dossier de lancement.",
+                );
             }
         }
     }
@@ -368,8 +377,15 @@ impl Shell {
             } else {
                 let _ = theme::navigation_menu(ui, group.title(), selected, |ui| {
                     for &page in group.pages() {
-                        let label = if page == Page::Learn { "Guide" } else { page.title() };
-                        if ui.selectable_label(self.state.page == page, label).clicked() {
+                        let label = if page == Page::Learn {
+                            "Guide"
+                        } else {
+                            page.title()
+                        };
+                        if ui
+                            .selectable_label(self.state.page == page, label)
+                            .clicked()
+                        {
                             self.state.select_page(page);
                             ui.close();
                         }
@@ -575,9 +591,7 @@ impl Shell {
                 _ => {}
             }
             diagrams::show(ui, example, self.state.demo_angle, self.state.demo_strength);
-        } else if example == Example::Stress
-            && ui.button("Ouvrir le panneau de stress").clicked()
-        {
+        } else if example == Example::Stress && ui.button("Ouvrir le panneau de stress").clicked() {
             self.open_tool_for_context(Dock::Stress);
         }
         if self.state.effective.help {
@@ -641,7 +655,8 @@ impl Shell {
                                 Ok(()) => {
                                     self.status = "Préférences appliquées".into();
                                     if self.state.effective.console {
-                                        if self.panels.layout.place(Dock::Console) == Place::Hidden {
+                                        if self.panels.layout.place(Dock::Console) == Place::Hidden
+                                        {
                                             self.panels.layout.open(Dock::Console);
                                         }
                                     } else {
@@ -764,7 +779,9 @@ impl Shell {
 
     fn stress_controls(&mut self, ui: &mut egui::Ui) {
         ui.heading("Stress de l'interface");
-        ui.small("Test CPU isolé : état et disposition, sans rendu 3D ni modification des préférences.");
+        ui.small(
+            "Test CPU isolé : état et disposition, sans rendu 3D ni modification des préférences.",
+        );
         egui::ComboBox::from_id_salt("dock_stress_load")
             .selected_text(model::STRESS_NAMES[self.stress_index])
             .show_ui(ui, |ui| {

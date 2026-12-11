@@ -18,8 +18,15 @@ pub(crate) enum Dock {
 
 impl Dock {
     pub(crate) const ALL: [Self; 9] = [
-        Self::Hierarchy, Self::Layers, Self::Files, Self::Properties, Self::Engine,
-        Self::Console, Self::Debug, Self::Performance, Self::Stress,
+        Self::Hierarchy,
+        Self::Layers,
+        Self::Files,
+        Self::Properties,
+        Self::Engine,
+        Self::Console,
+        Self::Debug,
+        Self::Performance,
+        Self::Stress,
     ];
 
     pub(crate) fn title(self) -> &'static str {
@@ -70,7 +77,11 @@ pub(crate) enum Zone {
 
 impl Zone {
     pub(crate) const ALL: [Self; 5] = [
-        Self::Left, Self::LeftLower, Self::Right, Self::Top, Self::Bottom,
+        Self::Left,
+        Self::LeftLower,
+        Self::Right,
+        Self::Top,
+        Self::Bottom,
     ];
 
     pub(crate) fn title(self) -> &'static str {
@@ -106,7 +117,13 @@ impl Default for DockLayout {
         Self {
             places: Dock::ALL.map(|dock| Place::Docked(dock.default_zone())),
             home: Dock::ALL.map(Dock::default_zone),
-            active: [Dock::Hierarchy, Dock::Files, Dock::Properties, Dock::Console, Dock::Console],
+            active: [
+                Dock::Hierarchy,
+                Dock::Files,
+                Dock::Properties,
+                Dock::Console,
+                Dock::Console,
+            ],
             collapsed: [false; 5],
             sizes: [245.0, 245.0, 305.0, 160.0, 225.0],
         }
@@ -119,7 +136,9 @@ impl DockLayout {
     }
 
     pub(crate) fn group(&self, zone: Zone) -> impl Iterator<Item = Dock> + '_ {
-        Dock::ALL.into_iter().filter(move |dock| self.place(*dock) == Place::Docked(zone))
+        Dock::ALL
+            .into_iter()
+            .filter(move |dock| self.place(*dock) == Place::Docked(zone))
     }
 
     pub(crate) fn selected(&self, zone: Zone) -> Option<Dock> {
@@ -161,11 +180,19 @@ impl DockLayout {
                 Place::Native => 2,
                 Place::Docked(zone) => 3 + zone as usize,
             };
-            let _ = writeln!(out, "panel={} {code} {}", dock as usize, self.home[dock as usize] as usize);
+            let _ = writeln!(
+                out,
+                "panel={} {code} {}",
+                dock as usize, self.home[dock as usize] as usize
+            );
         }
         for zone in Zone::ALL {
             let i = zone as usize;
-            let _ = writeln!(out, "zone={i} {} {} {}", self.active[i] as usize, self.collapsed[i], self.sizes[i]);
+            let _ = writeln!(
+                out,
+                "zone={i} {} {} {}",
+                self.active[i] as usize, self.collapsed[i], self.sizes[i]
+            );
         }
         out
     }
@@ -192,7 +219,9 @@ impl DockLayout {
                     let code = index(fields[1])?;
                     let home = *Zone::ALL.get(index(fields[2])?).ok_or_else(invalid)?;
                     let seen = seen_panel.get_mut(i).ok_or_else(invalid)?;
-                    if *seen { return Err(invalid()); }
+                    if *seen {
+                        return Err(invalid());
+                    }
                     *seen = true;
                     layout.home[i] = home;
                     layout.places[i] = match code {
@@ -205,7 +234,9 @@ impl DockLayout {
                 "zone" if fields.len() == 4 => {
                     let i = index(fields[0])?;
                     let seen = seen_zone.get_mut(i).ok_or_else(invalid)?;
-                    if *seen { return Err(invalid()); }
+                    if *seen {
+                        return Err(invalid());
+                    }
                     *seen = true;
                     layout.active[i] = *Dock::ALL.get(index(fields[1])?).ok_or_else(invalid)?;
                     layout.collapsed[i] = fields[2].parse().map_err(|_| invalid())?;
@@ -245,11 +276,16 @@ impl DockLayout {
     /// The five zones and scene partition the available area. Sizes are
     /// logical points, bounded at render time without destroying preferences.
     pub(crate) fn plan(&self, area: Rect) -> Plan {
-        let mut plan = Plan { zones: [None; 5], scene: area };
+        let mut plan = Plan {
+            zones: [None; 5],
+            scene: area,
+        };
         let present = |z| self.selected(z).is_some();
         let collapsed = |z: Zone| self.collapsed[z as usize];
         let horizontal = |z: Zone| {
-            if collapsed(z) { 40.0 } else {
+            if collapsed(z) {
+                40.0
+            } else {
                 self.sizes[z as usize].clamp(120.0, (area.height() * 0.29).max(120.0))
             }
         };
@@ -267,12 +303,19 @@ impl DockLayout {
             r.min.x = left.right();
             match (present(Zone::Left), present(Zone::LeftLower)) {
                 (true, true) => {
-                    let h = if collapsed(Zone::LeftLower) { 42.0 }
-                        else if collapsed(Zone::Left) { (left.height() - 42.0).max(42.0) }
-                        else { self.sizes[Zone::LeftLower as usize].clamp(110.0, (left.height() - 110.0).max(110.0)) };
+                    let h = if collapsed(Zone::LeftLower) {
+                        42.0
+                    } else if collapsed(Zone::Left) {
+                        (left.height() - 42.0).max(42.0)
+                    } else {
+                        self.sizes[Zone::LeftLower as usize]
+                            .clamp(110.0, (left.height() - 110.0).max(110.0))
+                    };
                     let split = left.bottom() - h;
-                    plan.zones[Zone::Left as usize] = Some(Rect::from_min_max(left.min, Pos2::new(left.right(), split)));
-                    plan.zones[Zone::LeftLower as usize] = Some(Rect::from_min_max(Pos2::new(left.left(), split), left.max));
+                    plan.zones[Zone::Left as usize] =
+                        Some(Rect::from_min_max(left.min, Pos2::new(left.right(), split)));
+                    plan.zones[Zone::LeftLower as usize] =
+                        Some(Rect::from_min_max(Pos2::new(left.left(), split), left.max));
                 }
                 (true, false) => plan.zones[Zone::Left as usize] = Some(left),
                 (false, true) => plan.zones[Zone::LeftLower as usize] = Some(left),
@@ -280,20 +323,27 @@ impl DockLayout {
             }
         }
         if present(Zone::Right) {
-            let w = if collapsed(Zone::Right) { 132.0 } else {
+            let w = if collapsed(Zone::Right) {
+                132.0
+            } else {
                 self.sizes[Zone::Right as usize].clamp(250.0, (area.width() * 0.32).max(250.0))
             };
-            plan.zones[Zone::Right as usize] = Some(Rect::from_min_max(Pos2::new(r.right() - w, r.top()), r.max));
+            plan.zones[Zone::Right as usize] =
+                Some(Rect::from_min_max(Pos2::new(r.right() - w, r.top()), r.max));
             r.max.x -= w;
         }
         if present(Zone::Top) {
             let h = horizontal(Zone::Top);
-            plan.zones[Zone::Top as usize] = Some(Rect::from_min_max(r.min, Pos2::new(r.right(), r.top() + h)));
+            plan.zones[Zone::Top as usize] =
+                Some(Rect::from_min_max(r.min, Pos2::new(r.right(), r.top() + h)));
             r.min.y += h;
         }
         if present(Zone::Bottom) {
             let h = horizontal(Zone::Bottom);
-            plan.zones[Zone::Bottom as usize] = Some(Rect::from_min_max(Pos2::new(r.left(), r.bottom() - h), r.max));
+            plan.zones[Zone::Bottom as usize] = Some(Rect::from_min_max(
+                Pos2::new(r.left(), r.bottom() - h),
+                r.max,
+            ));
             r.max.y -= h;
         }
         plan.scene = r;
@@ -309,19 +359,32 @@ pub(crate) struct Plan {
 
 impl Plan {
     pub(crate) fn target(&self, area: Rect, pos: Pos2) -> Place {
-        if let Some(zone) = Zone::ALL.into_iter().find(|zone| {
-            self.zones[*zone as usize].is_some_and(|rect| rect.contains(pos))
-        }) {
+        if let Some(zone) = Zone::ALL
+            .into_iter()
+            .find(|zone| self.zones[*zone as usize].is_some_and(|rect| rect.contains(pos)))
+        {
             return Place::Docked(zone);
         }
         let margin = 65.0;
-        if !area.contains(pos) { return Place::Floating; }
-        if pos.x < area.left() + margin {
-            return Place::Docked(if pos.y < area.center().y { Zone::Left } else { Zone::LeftLower });
+        if !area.contains(pos) {
+            return Place::Floating;
         }
-        if pos.x > area.right() - margin { return Place::Docked(Zone::Right); }
-        if pos.y < area.top() + margin { return Place::Docked(Zone::Top); }
-        if pos.y > area.bottom() - margin { return Place::Docked(Zone::Bottom); }
+        if pos.x < area.left() + margin {
+            return Place::Docked(if pos.y < area.center().y {
+                Zone::Left
+            } else {
+                Zone::LeftLower
+            });
+        }
+        if pos.x > area.right() - margin {
+            return Place::Docked(Zone::Right);
+        }
+        if pos.y < area.top() + margin {
+            return Place::Docked(Zone::Top);
+        }
+        if pos.y > area.bottom() - margin {
+            return Place::Docked(Zone::Bottom);
+        }
         Place::Floating
     }
 
@@ -329,8 +392,14 @@ impl Plan {
         self.zones[zone as usize].unwrap_or_else(|| {
             let mut r = area;
             match zone {
-                Zone::Left => { r.max.x = r.min.x + 180.0; r.max.y = r.center().y; }
-                Zone::LeftLower => { r.max.x = r.min.x + 180.0; r.min.y = r.center().y; }
+                Zone::Left => {
+                    r.max.x = r.min.x + 180.0;
+                    r.max.y = r.center().y;
+                }
+                Zone::LeftLower => {
+                    r.max.x = r.min.x + 180.0;
+                    r.min.y = r.center().y;
+                }
                 Zone::Right => r.min.x = r.max.x - 180.0,
                 Zone::Top => r.max.y = r.min.y + 100.0,
                 Zone::Bottom => r.min.y = r.max.y - 100.0,
@@ -357,7 +426,11 @@ impl EditorPanels {
     }
 
     pub(crate) fn visible(&self, dock: Dock, wide: bool) -> bool {
-        if wide { self.layout.place(dock) != Place::Hidden } else { self.compact == Some(dock) }
+        if wide {
+            self.layout.place(dock) != Place::Hidden
+        } else {
+            self.compact == Some(dock)
+        }
     }
 
     pub(crate) fn open(&mut self, dock: Dock, wide: bool) {
@@ -372,10 +445,17 @@ impl EditorPanels {
     pub(crate) fn toggle(&mut self, dock: Dock, wide: bool) {
         if wide {
             self.peek = None;
-            if self.visible(dock, true) { self.layout.move_to(dock, Place::Hidden); }
-            else { self.layout.open(dock); }
+            if self.visible(dock, true) {
+                self.layout.move_to(dock, Place::Hidden);
+            } else {
+                self.layout.open(dock);
+            }
         } else {
-            self.compact = if self.compact == Some(dock) { None } else { Some(dock) };
+            self.compact = if self.compact == Some(dock) {
+                None
+            } else {
+                Some(dock)
+            };
         }
     }
 
@@ -392,10 +472,14 @@ impl EditorPanels {
             (Dock::Stress, "Afficher les tests de stress"),
         ] {
             let mut visible = self.visible(dock, wide);
-            if ui.checkbox(&mut visible, label).changed() { self.toggle(dock, wide); }
+            if ui.checkbox(&mut visible, label).changed() {
+                self.toggle(dock, wide);
+            }
         }
         ui.add_space(6.0);
-        if ui.button("Rétablir la disposition").clicked() { *self = Self::default(); }
+        if ui.button("Rétablir la disposition").clicked() {
+            *self = Self::default();
+        }
     }
 }
 
@@ -415,7 +499,8 @@ pub(crate) fn exercise_layout(count: usize) -> Result<usize, String> {
             4 => layout.collapsed[zone as usize] = !layout.collapsed[zone as usize],
             _ => layout.move_to(dock, Place::Docked(zone)),
         }
-        let occurrences = Zone::ALL.into_iter()
+        let occurrences = Zone::ALL
+            .into_iter()
             .map(|z| layout.group(z).filter(|&p| p == dock).count())
             .sum::<usize>();
         let plan = layout.plan(area);
@@ -447,7 +532,12 @@ mod tests {
         layout.sizes[0] = 330.0;
         let encoded = layout.encode();
         assert_eq!(DockLayout::decode(&encoded), Ok(layout));
-        for bad in ["", "version=2\n", "version=1\n", "version=1\npanel=99 0 0\n"] {
+        for bad in [
+            "",
+            "version=2\n",
+            "version=1\n",
+            "version=1\npanel=99 0 0\n",
+        ] {
             assert!(DockLayout::decode(bad).is_err());
         }
         assert!(DockLayout::decode(&encoded.replace("330", "NaN")).is_err());
@@ -461,7 +551,13 @@ mod tests {
             for zone in Zone::ALL {
                 layout.move_to(dock, Place::Docked(zone));
                 assert_eq!(layout.selected(zone), Some(dock));
-                assert_eq!(Zone::ALL.into_iter().map(|z| layout.group(z).filter(|&d| d == dock).count()).sum::<usize>(), 1);
+                assert_eq!(
+                    Zone::ALL
+                        .into_iter()
+                        .map(|z| layout.group(z).filter(|&d| d == dock).count())
+                        .sum::<usize>(),
+                    1
+                );
             }
             layout.move_to(dock, Place::Native);
             layout.move_to(dock, Place::Hidden);
@@ -492,7 +588,10 @@ mod tests {
         let files = p.zones[Zone::LeftLower as usize].unwrap();
         assert!(files.right() <= p.scene.left());
         assert!(files.top() >= p.zones[Zone::Left as usize].unwrap().bottom());
-        assert_eq!(p.target(area, files.center()), Place::Docked(Zone::LeftLower));
+        assert_eq!(
+            p.target(area, files.center()),
+            Place::Docked(Zone::LeftLower)
+        );
         assert_eq!(p.target(area, p.scene.center()), Place::Floating);
         layout.move_to(Dock::Engine, Place::Docked(Zone::Top));
         layout.sizes = [1200.0; 5];
