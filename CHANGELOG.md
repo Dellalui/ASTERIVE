@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — niveaux visuels des panneaux
+
+- Dégradés directionnels du bandeau et des trois docks, groupes de données en retrait, titres compacts.
+- Tuiles statiques pour les catégories de fichiers ; aucun retour des traits de séparation.
+- Test des dégradés et vérification des pixels haut/bas sur la capture native.
+
 ## Non publié — contraste et relief des panneaux
 
 - Fonds réellement distincts pour hiérarchie, inspecteur et fichiers, en clair et sombre.

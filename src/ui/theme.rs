@@ -149,10 +149,7 @@ pub(crate) fn inset_shadow_mesh(rect: Rect) -> egui::Mesh {
     let mut strip = |points: [egui::Pos2; 4]| {
         let start = mesh.vertices.len() as u32;
         for (i, point) in points.into_iter().enumerate() {
-            mesh.colored_vertex(
-                point,
-                if i < 2 { dark } else { Color32::TRANSPARENT },
-            );
+            mesh.colored_vertex(point, if i < 2 { dark } else { Color32::TRANSPARENT });
         }
         mesh.add_triangle(start, start + 1, start + 2);
         mesh.add_triangle(start, start + 2, start + 3);
@@ -184,6 +181,93 @@ pub(crate) fn inset_shadow_mesh(rect: Rect) -> egui::Mesh {
         rect.right_top() - dx,
     ]);
     mesh
+}
+
+/// Broad, directional lighting: brighter near the upper-left, darker
+/// towards the bottom. Six opaque vertices, with no outlines or textures.
+pub(crate) fn surface_gradient(rect: Rect, dark: bool, kind: Surface) -> egui::Mesh {
+    let mut mesh = egui::Mesh::default();
+    if !rect.is_positive() {
+        return mesh;
+    }
+    let base = surface_color(dark, kind);
+    let lighten = |amount: u8| {
+        Color32::from_rgb(
+            base.r().saturating_add(amount),
+            base.g().saturating_add(amount),
+            base.b().saturating_add(amount),
+        )
+    };
+    let (top_left, top_right, mid_left, mid_right) =
+        if dark { (18, 12, 6, 3) } else { (10, 6, 3, 1) };
+    for (pos, color) in [
+        (rect.left_top(), lighten(top_left)),
+        (rect.right_top(), lighten(top_right)),
+        (egui::pos2(rect.left(), rect.center().y), lighten(mid_left)),
+        (egui::pos2(rect.right(), rect.center().y), lighten(mid_right)),
+        (rect.left_bottom(), base),
+        (rect.right_bottom(), base),
+    ] {
+        mesh.colored_vertex(pos, color);
+    }
+    for [a, b, c] in [[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4]] {
+        mesh.add_triangle(a, b, c);
+    }
+    mesh
+}
+
+/// Reserve the background before the contents; fill the measured rectangle
+/// afterwards, so the top bar cannot accidentally take the full window.
+pub(crate) fn lit_surface<R>(
+    ui: &mut egui::Ui,
+    kind: Surface,
+    padding: Vec2,
+    contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let painter = ui.painter().clone();
+    let background = painter.add(egui::Shape::Noop);
+    let result = contents(ui);
+    let rect = ui.min_rect().expand2(padding).intersect(painter.clip_rect());
+    painter.set(
+        background,
+        surface_gradient(rect, ui.visuals().dark_mode, kind).into(),
+    );
+    result
+}
+
+/// Recessed content group: a translucent shade rather than another border.
+pub(crate) fn well(ui: &egui::Ui) -> Frame {
+    Frame::new()
+        .fill(if ui.visuals().dark_mode {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 42)
+        } else {
+            Color32::from_rgba_unmultiplied(47, 76, 105, 18)
+        })
+        .corner_radius(6)
+        .inner_margin(Margin::same(9))
+}
+
+/// Static file category, not an enabled project command.
+pub(crate) fn category_tile(ui: &mut egui::Ui, title: &str) {
+    let fill = if ui.visuals().dark_mode {
+        Color32::from_rgb(44, 64, 81)
+    } else {
+        Color32::from_rgb(249, 251, 254)
+    };
+    Frame::new()
+        .fill(fill)
+        .corner_radius(5)
+        .inner_margin(Margin::symmetric(10, 5))
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 2],
+            blur: 6,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 45),
+        })
+        .show(ui, |ui| {
+            ui.label(RichText::new(title).strong())
+                .on_hover_text("Catégorie prévue, pas un dossier existant.");
+        });
 }
 
 pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
@@ -597,4 +681,33 @@ mod tests {
         }
         assert!(inset_shadow_mesh(Rect::NOTHING).vertices.is_empty());
     }
+    #[test]
+    fn directional_surface_light_has_six_vertices_and_real_tonal_range() {
+        let rect = Rect::from_min_size(egui::pos2(5.0, 7.0), Vec2::new(220.0, 400.0));
+        for dark in [true, false] {
+            for kind in [
+                Surface::Elements,
+                Surface::Properties,
+                Surface::Files,
+                Surface::Header,
+            ] {
+                let mesh = surface_gradient(rect, dark, kind);
+                assert_eq!(mesh.vertices.len(), 6);
+                assert_eq!(mesh.indices.len(), 12);
+                assert!(mesh.vertices.iter().all(|v| rect.contains(v.pos)));
+                assert!(mesh.vertices.iter().all(|v| v.color.a() == 255));
+                let base = surface_color(dark, kind);
+                assert_eq!(mesh.vertices[4].color, base);
+                assert_eq!(mesh.vertices[5].color, base);
+                assert!(mesh.vertices[0].color.r() > mesh.vertices[2].color.r());
+                assert!(mesh.vertices[2].color.r() >= base.r());
+                assert!(mesh.vertices[0].color.r() >= mesh.vertices[1].color.r());
+                if dark {
+                    assert!(mesh.vertices[0].color.r() >= base.r() + 16);
+                }
+            }
+        }
+        assert!(surface_gradient(Rect::NOTHING, true, Surface::Header).vertices.is_empty());
+    }
+
 }

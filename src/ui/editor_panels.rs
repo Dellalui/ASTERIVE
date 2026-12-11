@@ -151,9 +151,16 @@ impl EditorPanels {
                 .max_height(240.0)
                 .show(ctx, |ui| {
                     ui.set_min_height(ui.available_height());
-                    ScrollArea::vertical()
-                        .id_salt("project_files_scroll")
-                        .show(ui, files);
+                    theme::lit_surface(
+                        ui,
+                        theme::Surface::Files,
+                        egui::Vec2::splat(10.0),
+                        |ui| {
+                            ScrollArea::vertical()
+                                .id_salt("project_files_scroll")
+                                .show(ui, files);
+                        },
+                    );
                 });
         }
         if self.visible(Dock::Elements, true) {
@@ -167,9 +174,16 @@ impl EditorPanels {
                 .show(ctx, |ui| {
                     // Preserve the actual dock width, even with empty content.
                     ui.set_min_width(ui.available_width());
-                    ScrollArea::vertical()
-                        .id_salt("scene_elements_scroll")
-                        .show(ui, |ui| elements(ui, self.left_sections));
+                    theme::lit_surface(
+                        ui,
+                        theme::Surface::Elements,
+                        egui::Vec2::splat(10.0),
+                        |ui| {
+                            ScrollArea::vertical()
+                                .id_salt("scene_elements_scroll")
+                                .show(ui, |ui| elements(ui, self.left_sections));
+                        },
+                    );
                 });
         }
         if self.visible(Dock::Properties, true) {
@@ -183,9 +197,16 @@ impl EditorPanels {
                 .show(ctx, |ui| {
                     // Preserve the actual dock width, even with empty content.
                     ui.set_min_width(ui.available_width());
-                    ScrollArea::vertical()
-                        .id_salt("properties_scroll")
-                        .show(ui, properties);
+                    theme::lit_surface(
+                        ui,
+                        theme::Surface::Properties,
+                        egui::Vec2::splat(10.0),
+                        |ui| {
+                            ScrollArea::vertical()
+                                .id_salt("properties_scroll")
+                                .show(ui, properties);
+                        },
+                    );
                 });
         }
     }
@@ -214,47 +235,56 @@ impl EditorPanels {
 }
 
 fn section(ui: &mut egui::Ui, title: &str) {
-    // Keep the entire badge on the next line if the heading leaves
-    // insufficient room. Never split EN DEV into individual letters.
     let heading = ui.painter().layout_no_wrap(
         title.to_owned(),
-        egui::FontId::proportional(21.0),
+        egui::FontId::proportional(18.0),
         ui.visuals().text_color(),
     );
-    if ui.available_width() >= heading.size().x + 76.0 {
+    let label = |ui: &mut egui::Ui| {
+        ui.label(RichText::new(title).size(18.0).strong());
+    };
+    // Never split the development badge or clip a long heading.
+    if ui.available_width() >= heading.size().x + 80.0 {
         ui.horizontal(|ui| {
-            ui.heading(title);
+            label(ui);
             dev(ui);
         });
     } else {
-        ui.heading(title);
+        label(ui);
         dev(ui);
     }
+    ui.add_space(3.0);
 }
 
 fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
     if sections[0] {
         section(ui, "Hiérarchie");
-        ui.small("Aucun élément dans la scène.")
-            .on_hover_text("Les objets, caméras, lumières et groupes apparaîtront ici.");
-        dev_row(
-            ui,
-            "Ajouter un élément",
-            "Le modèle de scène reste à implémenter.",
-        );
+        theme::well(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.small("Aucun élément dans la scène.")
+                .on_hover_text("Les objets, caméras, lumières et groupes apparaîtront ici.");
+            dev_row(
+                ui,
+                "Ajouter un élément",
+                "Le modèle de scène reste à implémenter.",
+            );
+        });
     }
     if sections[0] && sections[1] {
-        ui.add_space(15.0);
+        ui.add_space(17.0);
     }
     if sections[1] {
         section(ui, "Calques");
-        ui.small("Aucun calque créé.")
-            .on_hover_text("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
-        dev_row(
-            ui,
-            "Nouveau calque",
-            "La gestion des calques n'est pas encore disponible.",
-        );
+        theme::well(ui).show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.small("Aucun calque créé.")
+                .on_hover_text("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
+            dev_row(
+                ui,
+                "Nouveau calque",
+                "La gestion des calques n'est pas encore disponible.",
+            );
+        });
     }
 }
 
@@ -262,32 +292,36 @@ fn properties(ui: &mut egui::Ui) {
     section(ui, "Inspecteur de propriétés");
     ui.strong("Aucun élément sélectionné");
     ui.small("Sélectionner un élément pour afficher ses propriétés.");
-    ui.add_space(10.0);
-    // Display the intended field layout, without editable dummy values.
-    egui::Grid::new("empty_property_grid")
-        .num_columns(2)
-        .striped(false)
-        .spacing([12.0, 7.0])
-        .show(ui, |ui| {
-            ui.strong("Propriété");
-            ui.strong("Valeur");
-            ui.end_row();
-            for label in [
-                "Nom",
-                "Type",
-                "Calque",
-                "Position X / Y / Z",
-                "Rotation X / Y / Z",
-                "Échelle X / Y / Z",
-                "Visibilité",
-                "Matériau",
-                "Composants",
-            ] {
-                ui.label(label);
-                ui.label(RichText::new("—").weak());
+    ui.add_space(8.0);
+    // One recessed group for the property table. No editable dummy values,
+    // zebra stripes, permanent row lines or new controls.
+    theme::well(ui).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        egui::Grid::new("empty_property_grid")
+            .num_columns(2)
+            .striped(false)
+            .spacing([12.0, 7.0])
+            .show(ui, |ui| {
+                ui.label(RichText::new("Propriété").small().strong());
+                ui.label(RichText::new("Valeur").small().strong());
                 ui.end_row();
-            }
-        });
+                for label in [
+                    "Nom",
+                    "Type",
+                    "Calque",
+                    "Position X / Y / Z",
+                    "Rotation X / Y / Z",
+                    "Échelle X / Y / Z",
+                    "Visibilité",
+                    "Matériau",
+                    "Composants",
+                ] {
+                    ui.label(label);
+                    ui.label(RichText::new("—").weak());
+                    ui.end_row();
+                }
+            });
+    });
     ui.small("Grille indicative.")
         .on_hover_text("Aucun objet ni valeur de scène n'est créé.");
 }
@@ -297,8 +331,7 @@ fn files(ui: &mut egui::Ui) {
     ui.strong("Aucun projet ouvert");
     ui.horizontal_wrapped(|ui| {
         for kind in ["Scènes", "Code Rust", "Shaders WGSL", "Ressources"] {
-            ui.label(RichText::new(kind).strong())
-                .on_hover_text("Catégorie prévue, pas un dossier existant.");
+            theme::category_tile(ui, kind);
         }
     });
     ui.small("Gestion des fichiers : EN DEV")

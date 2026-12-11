@@ -240,47 +240,54 @@ impl Shell {
                     .inner_margin(egui::Margin::symmetric(20, 6)),
             )
             .show(ctx, |ui| {
-                let inline = ui.available_width() >= 1200.0;
-                let nav_rect =
-                    window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome, inline);
-                if let Some(nav_rect) = nav_rect {
-                    let mut nav = ui.new_child(
-                        egui::UiBuilder::new()
-                            .id_salt("primary_navigation")
-                            .max_rect(nav_rect)
-                            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                    );
-                    nav.shrink_clip_rect(nav_rect);
-                    self.navigation(&mut nav, false);
-                } else {
-                    ui.horizontal_wrapped(|ui| self.navigation(ui, true));
-                }
-                // The context and utility commands share one reserved row.
-                // Neither child may inherit the height of the workspace.
-                let (row, _) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 36.0),
-                    egui::Sense::hover(),
-                );
-                let split = row.right() - 174.0;
-                let context_rect =
-                    egui::Rect::from_min_max(row.min, egui::pos2(split - 8.0, row.bottom()));
-                let tools_rect = egui::Rect::from_min_max(egui::pos2(split, row.top()), row.max);
-                let mut context = ui.new_child(
-                    egui::UiBuilder::new()
-                        .id_salt("context_commands")
-                        .max_rect(context_rect)
-                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                );
-                context.shrink_clip_rect(context_rect);
-                self.context_menu(&mut context, width);
-                let mut tools = ui.new_child(
-                    egui::UiBuilder::new()
-                        .id_salt("header_utilities")
-                        .max_rect(tools_rect)
-                        .layout(egui::Layout::right_to_left(egui::Align::Center)),
-                );
-                tools.shrink_clip_rect(tools_rect);
-                self.utilities(&mut tools, wide)
+                theme::lit_surface(
+                    ui,
+                    theme::Surface::Header,
+                    egui::vec2(20.0, 6.0),
+                    |ui| {
+                        let inline = ui.available_width() >= 1200.0;
+                        let nav_rect =
+                            window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome, inline);
+                        if let Some(nav_rect) = nav_rect {
+                            let mut nav = ui.new_child(
+                                egui::UiBuilder::new()
+                                    .id_salt("primary_navigation")
+                                    .max_rect(nav_rect)
+                                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                            );
+                            nav.shrink_clip_rect(nav_rect);
+                            self.navigation(&mut nav, false);
+                        } else {
+                            ui.horizontal_wrapped(|ui| self.navigation(ui, true));
+                        }
+                        // The context and utility commands share one reserved row.
+                        // Neither child may inherit the height of the workspace.
+                        let (row, _) = ui.allocate_exact_size(
+                            egui::vec2(ui.available_width(), 36.0),
+                            egui::Sense::hover(),
+                        );
+                        let split = row.right() - 174.0;
+                        let context_rect =
+                            egui::Rect::from_min_max(row.min, egui::pos2(split - 8.0, row.bottom()));
+                        let tools_rect = egui::Rect::from_min_max(egui::pos2(split, row.top()), row.max);
+                        let mut context = ui.new_child(
+                            egui::UiBuilder::new()
+                                .id_salt("context_commands")
+                                .max_rect(context_rect)
+                                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                        );
+                        context.shrink_clip_rect(context_rect);
+                        self.context_menu(&mut context, width);
+                        let mut tools = ui.new_child(
+                            egui::UiBuilder::new()
+                                .id_salt("header_utilities")
+                                .max_rect(tools_rect)
+                                .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                        );
+                        tools.shrink_clip_rect(tools_rect);
+                        self.utilities(&mut tools, wide)
+                    },
+                )
             });
         (header.response.rect, header.inner)
     }

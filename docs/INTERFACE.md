@@ -56,3 +56,7 @@ Les panneaux de scène, le bandeau, le journal et l'état de l'application utili
 ### Contraste et relief
 
 La hiérarchie, l'inspecteur et les fichiers utilisent trois nuances de fond distinctes. La scène est légèrement en retrait grâce à une ombre intérieure progressive ; les menus ouverts et le message de scène ont une ombre douce. Aucun contour de panneau n'est réintroduit. Les limites de glissement restent visibles seulement au survol ou pendant le déplacement. Les docks vides conservent désormais la taille choisie au lieu de se rétracter au contenu.
+
+### Niveaux visuels des panneaux
+
+Les fonds des trois docks et du bandeau ne sont plus uniformes : une lumière douce venant du haut à gauche crée un dégradé progressif vers le bas. Les états vides de hiérarchie/calques et les propriétés se trouvent dans des groupes légèrement en retrait ; les quatre catégories de fichiers sont présentées comme des tuiles statiques, sans action ni faux fichier. Les titres sont plus compacts, les badges rouges EN DEV restent visibles. Le rendu des ombres de la scène, des menus et les poignées de redimensionnement ne changent pas. Les surfaces sont adaptées aux deux thèmes, sans nouveaux contours permanents.
