@@ -7,7 +7,7 @@ use eframe::egui::{
 
 pub const ACCENT: Color32 = Color32::from_rgb(55, 188, 241);
 pub const BLUE: Color32 = Color32::from_rgb(13, 104, 151);
-pub const BORDER: Color32 = Color32::from_rgb(38, 77, 102);
+pub const BORDER: Color32 = Color32::from_rgb(37, 52, 65);
 pub const PANEL: Color32 = Color32::from_rgb(13, 29, 43);
 pub const BASE: Color32 = Color32::from_rgb(7, 17, 26);
 const MENU_ANIMATION_SECONDS: f32 = 0.16;
@@ -95,15 +95,36 @@ pub fn apply(ctx: &egui::Context, prefs: Preferences) {
     ctx.set_zoom_factor(f32::from(prefs.scale_percent) / 100.0);
 }
 
-pub fn panel(ctx: &egui::Context) -> Frame {
+/// Workspaces are separated by surface tone, not permanent outlines.
+#[derive(Clone, Copy)]
+pub(crate) enum Surface {
+    Dock,
+    Header,
+    Journal,
+    Status,
+}
+
+fn surface_color(dark: bool, surface: Surface) -> Color32 {
+    match (dark, surface) {
+        (true, Surface::Dock) => PANEL,
+        (true, Surface::Header) => Color32::from_rgb(18, 33, 46),
+        (true, Surface::Journal) => Color32::from_rgb(17, 31, 43),
+        (true, Surface::Status) => BASE,
+        (false, Surface::Dock) => Color32::from_rgb(245, 248, 252),
+        (false, Surface::Header) => Color32::from_rgb(235, 241, 247),
+        (false, Surface::Journal) => Color32::from_rgb(239, 244, 249),
+        (false, Surface::Status) => Color32::from_rgb(229, 236, 243),
+    }
+}
+
+pub(crate) fn surface(ctx: &egui::Context, kind: Surface) -> Frame {
     Frame::new()
-        .fill(if ctx.style().visuals.dark_mode {
-            PANEL
-        } else {
-            Color32::from_rgb(245, 248, 252)
-        })
+        .fill(surface_color(ctx.style().visuals.dark_mode, kind))
         .inner_margin(Margin::same(10))
-        .outer_margin(Margin::same(1))
+}
+
+pub fn panel(ctx: &egui::Context) -> Frame {
+    surface(ctx, Surface::Dock)
 }
 
 pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
@@ -116,14 +137,11 @@ pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
     };
     Frame::new()
         .fill(fill)
-        .stroke(Stroke::new(
-            1.0_f32,
-            if selected {
-                ACCENT
-            } else {
-                ui.visuals().widgets.noninteractive.bg_stroke.color
-            },
-        ))
+        .stroke(if selected {
+            Stroke::new(1.0_f32, if dark { ACCENT } else { BLUE })
+        } else {
+            Stroke::NONE
+        })
         .corner_radius(7)
         .inner_margin(Margin::same(8))
 }
@@ -141,7 +159,9 @@ fn accent(ui: &egui::Ui) -> Color32 {
 
 fn flat_control(ui: &mut egui::Ui, size: Vec2, title: &str, selected: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), title));
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), title)
+    });
     if response.hovered() || response.has_focus() || selected {
         let fill = if ui.visuals().dark_mode {
             Color32::from_rgb(24, 48, 65)
@@ -154,8 +174,14 @@ fn flat_control(ui: &mut egui::Ui, size: Vec2, title: &str, selected: bool) -> e
 }
 
 fn text_trigger(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Response {
-    let color = if selected { accent(ui) } else { ui.visuals().text_color() };
-    let galley = ui.painter().layout_no_wrap(title.to_owned(), FontId::proportional(15.0), color);
+    let color = if selected {
+        accent(ui)
+    } else {
+        ui.visuals().text_color()
+    };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(title.to_owned(), FontId::proportional(15.0), color);
     // Explicit space for the disclosure icon, independent of trailing
     // whitespace or the font's glyph metrics.
     let response = flat_control(ui, Vec2::new(galley.size().x + 38.0, 32.0), title, false);
@@ -186,7 +212,10 @@ fn show_menu(
 ) -> bool {
     let frame = Frame::popup(ui.style())
         .fill(ui.visuals().window_fill)
-        .stroke(Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color))
+        .stroke(Stroke::new(
+            1.0_f32,
+            ui.visuals().widgets.noninteractive.bg_stroke.color,
+        ))
         .corner_radius(7)
         .inner_margin(Margin::same(7));
     // Keep egui's popup ownership, keyboard focus, escape/outside-click
@@ -219,7 +248,8 @@ fn chevron(ui: &egui::Ui, response: &egui::Response, open: bool) {
         .into_iter()
         .map(|(x, y)| center + Vec2::new(x * cos - y * sin, x * sin + y * cos))
         .collect();
-    ui.painter().line(points, Stroke::new(1.4_f32, ui.visuals().text_color()));
+    ui.painter()
+        .line(points, Stroke::new(1.4_f32, ui.visuals().text_color()));
 }
 
 pub fn menu_section(ui: &mut egui::Ui, title: &str) {
@@ -258,7 +288,14 @@ pub fn navigation_menu(
 pub fn settings_button(ui: &mut egui::Ui, selected: bool) -> egui::Response {
     let response = flat_control(ui, Vec2::new(34.0, 32.0), "Réglages", selected);
     let c = response.rect.center();
-    let stroke = Stroke::new(1.5_f32, if selected { accent(ui) } else { ui.visuals().text_color() });
+    let stroke = Stroke::new(
+        1.5_f32,
+        if selected {
+            accent(ui)
+        } else {
+            ui.visuals().text_color()
+        },
+    );
     let mut outline = Vec::with_capacity(33);
     for i in 0..=32 {
         let angle = i as f32 * std::f32::consts::TAU / 32.0;
@@ -274,7 +311,11 @@ pub fn filter_menu(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) -> e
     let response = flat_control(ui, Vec2::new(34.0, 32.0), "Fenêtres", false);
     let open = show_menu(ui, &response, true, contents);
     let c = response.rect.center();
-    let color = if open || response.hovered() { accent(ui) } else { ui.visuals().text_color() };
+    let color = if open || response.hovered() {
+        accent(ui)
+    } else {
+        ui.visuals().text_color()
+    };
     ui.painter().line(
         vec![
             c + egui::vec2(-7.0, -6.0),
@@ -400,7 +441,10 @@ mod tests {
             let _ = ctx.run(
                 egui::RawInput {
                     time: Some(time),
-                    screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(800.0, 600.0),
+                    )),
                     ..Default::default()
                 },
                 |ctx| {
@@ -424,7 +468,10 @@ mod tests {
         let middle = render(0.09).1.expect("animating popup");
         let end = render(0.30).1.expect("fully open popup");
         assert!((0.0..1.0).contains(&early), "early={early}");
-        assert!(middle > early && middle < 1.0, "middle={middle}, early={early}");
+        assert!(
+            middle > early && middle < 1.0,
+            "middle={middle}, early={early}"
+        );
         assert!((end - 1.0).abs() < 0.001, "end={end}");
         egui::Popup::close_id(&ctx, id);
         assert!(render(0.40).1.is_none());
@@ -432,6 +479,37 @@ mod tests {
         let _ = render(0.50);
         let reopened = render(0.52).1.expect("reopened popup");
         assert!(reopened < 1.0, "reopen should animate again: {reopened}");
+    }
+    #[test]
+    fn workspace_surfaces_have_no_outline_and_distinct_tones() {
+        let ctx = egui::Context::default();
+        for dark in [true, false] {
+            apply(
+                &ctx,
+                Preferences {
+                    dark,
+                    ..Preferences::default()
+                },
+            );
+            let kinds = [
+                Surface::Dock,
+                Surface::Header,
+                Surface::Journal,
+                Surface::Status,
+            ];
+            let colors: Vec<_> = kinds
+                .into_iter()
+                .map(|kind| {
+                    let frame = surface(&ctx, kind);
+                    assert_eq!(frame.stroke, Stroke::NONE);
+                    assert_eq!(frame.outer_margin, Margin::same(0));
+                    frame.fill
+                })
+                .collect();
+            for (i, color) in colors.iter().enumerate() {
+                assert!(!colors[..i].contains(color));
+            }
+        }
     }
 
 }

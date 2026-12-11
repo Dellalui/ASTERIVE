@@ -168,10 +168,19 @@ fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
         layout.header.height() > 0.0 && layout.header.height() <= max_header,
         "Header consumes the window: {layout:?}, screen={screen:?}"
     );
-    assert!(layout.header.contains_rect(layout.settings), "Settings icon outside header: {layout:?}");
+    assert!(
+        layout.header.contains_rect(layout.settings),
+        "Settings icon outside header: {layout:?}"
+    );
     if let Some(filter) = layout.filter {
-        assert!(layout.header.contains_rect(filter), "Filter icon outside header: {layout:?}");
-        assert!(!layout.settings.intersects(filter), "Overlapping utility icons: {layout:?}");
+        assert!(
+            layout.header.contains_rect(filter),
+            "Filter icon outside header: {layout:?}"
+        );
+        assert!(
+            !layout.settings.intersects(filter),
+            "Overlapping utility icons: {layout:?}"
+        );
     }
     assert!(
         layout.workspace.height() >= (screen.height() * 0.22).max(100.0)
@@ -303,13 +312,7 @@ mod tests {
                 for shape in &output.shapes {
                     collect_visible_text(&shape.shape, shape.clip_rect, &mut visible);
                 }
-                for label in [
-                    "Éditeur",
-                    "Exemples",
-                    "Apprendre",
-                    "Debug",
-                    "Performances",
-                ] {
+                for label in ["Éditeur", "Exemples", "Apprendre", "Debug", "Performances"] {
                     assert!(
                         visible.iter().any(|text| text == label),
                         "Hidden {label}, {page:?} {size:?} {scale}%"
@@ -391,7 +394,11 @@ mod tests {
                     assert_eq!(present, page == owner, "{title}: {page:?} {size:?}");
                 }
                 let layout = shell.layout.expect("rendered utility icons");
-                assert_eq!(layout.filter.is_some(), page == Page::Editor, "{page:?} {size:?}");
+                assert_eq!(
+                    layout.filter.is_some(),
+                    page == Page::Editor,
+                    "{page:?} {size:?}"
+                );
                 assert!(layout.header.contains_rect(layout.settings));
                 assert_eq!(
                     count("Préférences actives"),
@@ -495,18 +502,30 @@ mod tests {
             match shape {
                 egui::epaint::Shape::Text(text) if text.galley.text().trim() == label => {
                     let bounds = text.visual_bounding_rect();
-                    clip.expand(1.0).contains_rect(bounds).then(|| bounds.center())
+                    clip.expand(1.0)
+                        .contains_rect(bounds)
+                        .then(|| bounds.center())
                 }
-                egui::epaint::Shape::Vec(children) => children.iter().rev()
+                egui::epaint::Shape::Vec(children) => children
+                    .iter()
+                    .rev()
                     .find_map(|child| target(child, clip, label)),
                 _ => None,
             }
         }
-        output.shapes.iter().rev().find_map(|shape| target(&shape.shape, shape.clip_rect, label))
+        output
+            .shapes
+            .iter()
+            .rev()
+            .find_map(|shape| target(&shape.shape, shape.clip_rect, label))
             .unwrap_or_else(|| panic!("Missing visible menu target: {label}"))
     }
 
-    fn menu_frame(ctx: &egui::Context, shell: &mut Shell, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn menu_frame(
+        ctx: &egui::Context,
+        shell: &mut Shell,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
         ctx.run(
             RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
@@ -517,22 +536,38 @@ mod tests {
         )
     }
 
-    fn menu_click(ctx: &egui::Context, shell: &mut Shell, output: &egui::FullOutput, label: &str) -> egui::FullOutput {
+    fn menu_click(
+        ctx: &egui::Context,
+        shell: &mut Shell,
+        output: &egui::FullOutput,
+        label: &str,
+    ) -> egui::FullOutput {
         menu_click_at(ctx, shell, menu_target(output, label), label)
     }
 
-    fn menu_click_at(ctx: &egui::Context, shell: &mut Shell, pos: Pos2, label: &str) -> egui::FullOutput {
+    fn menu_click_at(
+        ctx: &egui::Context,
+        shell: &mut Shell,
+        pos: Pos2,
+        label: &str,
+    ) -> egui::FullOutput {
         let button = |pressed| egui::Event::PointerButton {
             pos,
             button: egui::PointerButton::Primary,
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        let press = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(pos), button(true)]);
+        let press = menu_frame(
+            ctx,
+            shell,
+            vec![egui::Event::PointerMoved(pos), button(true)],
+        );
         let release = menu_frame(ctx, shell, vec![button(false)]);
         for frame in [press, release] {
             assert!(
-                !frame.viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag),
+                !frame.viewport_output[&egui::ViewportId::ROOT]
+                    .commands
+                    .contains(&egui::ViewportCommand::StartDrag),
                 "Menu click initiated native drag: {label}"
             );
         }
@@ -561,7 +596,12 @@ mod tests {
             output = menu_click(&ctx, &mut shell, &output, action);
             assert_eq!(shell.state.page, page);
         }
-        let filter_pos = shell.layout.expect("editor layout").filter.expect("filter icon").center();
+        let filter_pos = shell
+            .layout
+            .expect("editor layout")
+            .filter
+            .expect("filter icon")
+            .center();
         output = menu_click_at(&ctx, &mut shell, filter_pos, "Fenêtres");
         output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
         let mut labels = Vec::new();
@@ -579,17 +619,93 @@ mod tests {
         }
         assert!(labels.iter().any(|s| s == "Hiérarchie"));
         // Escape closes the popup; the gear must remain a genuine button.
-        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
+        let _ = menu_frame(
+            &ctx,
+            &mut shell,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let settings_pos = shell.layout.expect("editor layout").settings.center();
         let _ = menu_click_at(&ctx, &mut shell, settings_pos, "Réglages");
         assert_eq!(shell.state.page, Page::Settings);
+    }
+    fn has_vertical_divider(shape: &egui::epaint::Shape, x: f32) -> bool {
+        match shape {
+            egui::epaint::Shape::LineSegment { points, stroke } => {
+                stroke.width > 0.0
+                    && stroke.color != egui::Color32::TRANSPARENT
+                    && (points[0].x - x).abs() <= 1.5
+                    && (points[1].x - x).abs() <= 1.5
+                    && (points[1].y - points[0].y).abs() > 80.0
+            }
+            egui::epaint::Shape::Vec(children) => {
+                children
+                    .iter()
+                    .any(|child| has_vertical_divider(child, x))
+            }
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn editor_resize_handle_is_quiet_until_hover_and_remains_draggable() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let id = egui::Id::new("editor_elements").with("__resize");
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let idle = menu_frame(&ctx, &mut shell, Vec::new());
+        let pos = ctx
+            .read_response(id)
+            .expect("left dock resize grip")
+            .rect
+            .center();
+        assert!(
+            !idle
+                .shapes
+                .iter()
+                .any(|s| has_vertical_divider(&s.shape, pos.x))
+        );
+        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::PointerMoved(pos)]);
+        let hover = menu_frame(&ctx, &mut shell, Vec::new());
+        assert_eq!(
+            hover.platform_output.cursor_icon,
+            egui::CursorIcon::ResizeHorizontal
+        );
+        assert!(
+            hover
+                .shapes
+                .iter()
+                .any(|s| has_vertical_divider(&s.shape, pos.x))
+        );
+
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = menu_frame(&ctx, &mut shell, vec![button(pos, true)]);
+        let moved = pos + Vec2::new(32.0, 0.0);
+        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::PointerMoved(moved)]);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, vec![button(moved, false)]);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let new_pos = ctx
+            .read_response(id)
+            .expect("resized left dock")
+            .rect
+            .center();
+        assert!(
+            new_pos.x > pos.x + 10.0,
+            "resize grip did not move: {pos:?} -> {new_pos:?}"
+        );
+        assert_layout(shell.layout.expect("resized workspace"), ctx.content_rect());
     }
 
 }

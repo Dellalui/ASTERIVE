@@ -1,6 +1,6 @@
 //! Small, interactive educational drawings, not the future 3D renderer.
 use asterive::catalog::{Example, lambert};
-use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 
 pub const CYAN: Color32 = Color32::from_rgb(63, 206, 232);
 pub const GOLD: Color32 = Color32::from_rgb(245, 188, 90);
@@ -15,15 +15,9 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
         Sense::hover(),
     );
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 8.0, VIEW);
-    painter.rect_stroke(
-        rect,
-        8.0,
-        Stroke::new(1.0_f32, super::theme::BORDER),
-        StrokeKind::Inside,
-    );
+    painter.rect_filled(rect, 0.0, VIEW);
     if grid {
-        let color = Color32::from_rgb(24, 40, 54);
+        let color = Color32::from_rgb(21, 35, 47);
         let mut x = rect.left();
         while x < rect.right() {
             painter.line_segment(
@@ -43,11 +37,11 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
         let c = rect.center();
         painter.line_segment(
             [Pos2::new(rect.left(), c.y), Pos2::new(rect.right(), c.y)],
-            Stroke::new(1.0_f32, Color32::from_rgb(70, 99, 123)),
+            Stroke::new(1.0_f32, Color32::from_rgb(49, 69, 87)),
         );
         painter.line_segment(
             [Pos2::new(c.x, rect.top()), Pos2::new(c.x, rect.bottom())],
-            Stroke::new(1.0_f32, Color32::from_rgb(70, 99, 123)),
+            Stroke::new(1.0_f32, Color32::from_rgb(49, 69, 87)),
         );
     }
     let center = rect.center();
@@ -56,12 +50,6 @@ pub fn viewport(ui: &mut egui::Ui, grid: bool) {
         Vec2::new((rect.width().min(370.0) - 12.0).max(1.0), 112.0),
     );
     painter.rect_filled(panel, 9.0, Color32::from_rgb(19, 34, 47));
-    painter.rect_stroke(
-        panel,
-        9.0,
-        Stroke::new(1.0_f32, super::theme::BORDER),
-        StrokeKind::Inside,
-    );
     painter.text(
         center + Vec2::new(0.0, -30.0),
         egui::Align2::CENTER_CENTER,

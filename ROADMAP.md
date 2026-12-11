@@ -10,7 +10,7 @@ Les étapes moteur 3D restent à faire ; l'interface native initiale est codée.
 | A00-UI-ORG | P0 | Espaces spécialisés et suppression des doublons | Contrôles propriétaires par page, éditeur dégagé, test de non-régression des textes rendus, recette utilisateur |
 | A00-UI-DOCK | P0 | Panneaux contextuels de l'Éditeur | Hiérarchie/calques, inspecteur, fichiers, états vides EN DEV, disposition adaptative et tests ; raccordement aux données de scène/projet dans les jalons suivants |
 | A00-UI-CHROME | P0 | Barre de titre personnalisée et menus contextuels | Commandes natives, déplacement, huit bords de resize, fallback, navigation responsive, bornes réelles de hauteur et visibilité du viewport, tests de commandes et recette Windows/Linux |
-| A00-UI-MENU | P0 | Navigation légère et filtres | Menus déroulants animés, bandeau sobre, deux rangées en mode large, commandes d'affichage, interactions et progression du fondu vérifiées, recette sur plusieurs tailles |
+| A00-UI-MENU | P0 | Navigation légère et filtres | Menus déroulants animés, bandeau sobre, surfaces sans traits permanents, deux rangées en mode large, commandes d'affichage, interactions et progression du fondu vérifiées, recette sur plusieurs tailles |
 | A01 | P0 | Fenêtre native et cycle de vie | Premier rendu, redimensionnement, fermeture, erreurs de surface gérées |
 | A02 | P0 | Scène simple et caméra | Triangle puis cube/plan, profondeur, navigation stable et contrôlable |
 | A03 | P0 | Paramètres graphiques | Menu réellement fonctionnel, validation, profils et persistance, restauration |

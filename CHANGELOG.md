@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — surfaces et séparations discrètes
+
+- Retrait des lignes de séparation au repos, des contours de scène et des rayures de l'inspecteur.
+- Fonds différenciés, espaces entre groupes et poignées de redimensionnement visibles au survol.
+- Animation et interactions conservées, deux tests supplémentaires, formatage précédent corrigé.
+
 ## Non publié — menus sobres et animés
 
 - Deux rangées en mode large, outils contextuels et utilitaires réunis, icônes seules pour filtre et réglages.

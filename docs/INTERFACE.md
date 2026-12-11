@@ -48,3 +48,7 @@ Le logo et les menus Éditeur, Exemples, Apprendre, Debug et Performances partag
 ### Animation et présentation des menus
 
 Un clic ouvre progressivement le menu : l'opacité du popup complet évolue vers 100 % en 160 ms, avec une interpolation douce native d'egui. La flèche tourne vers le haut et revient à son orientation initiale à la fermeture. Le contenu ne change pas de taille pendant le fondu ; la fermeture reste immédiate et les fonctions d'Échap/clic extérieur sont celles du popup natif. Le filtre reste ouvert pendant les choix. Les entrées ont une hauteur minimale de 29 points et des marges horizontales, avec groupes de commandes identifiés et survol discret. Les menus conservent leurs actions et leur organisation contextuelle. L'identité visuelle est plus sobre : trait continu, moins de cadres, aide des états vides disponible au survol.
+
+### Séparations par surfaces
+
+Les panneaux de scène, le bandeau, le journal et l'état de l'application utilisent des tons distincts sans traits permanents entre eux. Glisser sur les limites du dock reste possible : la poignée s'affiche au survol et pendant le redimensionnement. La scène n'a plus de contour décoratif et la grille conserve ses axes avec un contraste réduit. La hiérarchie et les calques sont espacés ; la grille de propriétés reste à deux colonnes, sans alternance de fonds. Les menus ouverts et les contrôles sélectionnés gardent un contour ou un indicateur quand il apporte une information. Les thèmes clair et sombre, le filtre et le fondu ne changent pas de comportement.

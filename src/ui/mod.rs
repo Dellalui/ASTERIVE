@@ -132,14 +132,18 @@ impl Shell {
         let (header, tools) = self.header(ctx, width, editor_wide);
 
         egui::TopBottomPanel::bottom("status")
-            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 4)))
+            .show_separator_line(false)
+            .frame(
+                theme::surface(ctx, theme::Surface::Status)
+                    .inner_margin(egui::Margin::symmetric(10, 4)),
+            )
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.colored_label(GREEN, "● Interface active");
-                    ui.separator();
+                    ui.add_space(8.0);
                     dev(ui);
                     ui.label("Moteur 3D");
-                    ui.separator();
+                    ui.add_space(8.0);
                     let errors = self.state.real_errors();
                     ui.colored_label(
                         if errors > 0 {
@@ -149,7 +153,7 @@ impl Shell {
                         },
                         format!("Erreurs réelles : {errors}"),
                     );
-                    ui.separator();
+                    ui.add_space(8.0);
                     ui.small(&self.status);
                 });
             });
@@ -160,7 +164,11 @@ impl Shell {
         let catalog_sidebar = page == Page::Examples && width >= 1000.0;
         if page == Page::Editor && self.state.effective.console {
             egui::TopBottomPanel::bottom("editor_journal")
-                .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 5)))
+                .show_separator_line(false)
+                .frame(
+                    theme::surface(ctx, theme::Surface::Journal)
+                        .inner_margin(egui::Margin::symmetric(10, 5)),
+                )
                 .show(ctx, |ui| self.editor_journal(ui));
         }
         if page == Page::Editor && editor_wide {
@@ -168,6 +176,7 @@ impl Shell {
         }
         if catalog_sidebar {
             egui::SidePanel::left("examples_catalog")
+                .show_separator_line(false)
                 .frame(theme::panel(ctx))
                 .resizable(true)
                 .default_width(300.0)
@@ -180,8 +189,15 @@ impl Shell {
                 });
         }
 
+        let workspace_frame = if page == Page::Editor {
+            theme::panel(ctx)
+                .fill(diagrams::VIEW)
+                .inner_margin(egui::Margin::same(4))
+        } else {
+            theme::panel(ctx)
+        };
         let workspace = egui::CentralPanel::default()
-            .frame(theme::panel(ctx))
+            .frame(workspace_frame)
             .show(ctx, |ui| {
                 let visible = ui.max_rect().intersect(ui.clip_rect());
                 match page {
@@ -218,12 +234,15 @@ impl Shell {
 
     fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) -> (egui::Rect, HeaderTools) {
         let header = egui::TopBottomPanel::top("navigation")
-            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(20, 6)))
+            .show_separator_line(false)
+            .frame(
+                theme::surface(ctx, theme::Surface::Header)
+                    .inner_margin(egui::Margin::symmetric(20, 6)),
+            )
             .show(ctx, |ui| {
                 let inline = ui.available_width() >= 1200.0;
-                let nav_rect = window_chrome::title(
-                    ui, self.logo.as_ref(), self.custom_chrome, inline,
-                );
+                let nav_rect =
+                    window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome, inline);
                 if let Some(nav_rect) = nav_rect {
                     let mut nav = ui.new_child(
                         egui::UiBuilder::new()
@@ -243,14 +262,9 @@ impl Shell {
                     egui::Sense::hover(),
                 );
                 let split = row.right() - 174.0;
-                let context_rect = egui::Rect::from_min_max(
-                    row.min,
-                    egui::pos2(split - 8.0, row.bottom()),
-                );
-                let tools_rect = egui::Rect::from_min_max(
-                    egui::pos2(split, row.top()),
-                    row.max,
-                );
+                let context_rect =
+                    egui::Rect::from_min_max(row.min, egui::pos2(split - 8.0, row.bottom()));
+                let tools_rect = egui::Rect::from_min_max(egui::pos2(split, row.top()), row.max);
                 let mut context = ui.new_child(
                     egui::UiBuilder::new()
                         .id_salt("context_commands")
@@ -273,7 +287,13 @@ impl Shell {
 
     fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
         ui.spacing_mut().item_spacing.x = if compact { 2.0 } else { 4.0 };
-        for page in [Page::Editor, Page::Examples, Page::Learn, Page::Debug, Page::Performance] {
+        for page in [
+            Page::Editor,
+            Page::Examples,
+            Page::Learn,
+            Page::Debug,
+            Page::Performance,
+        ] {
             let _ = theme::navigation_menu(ui, page, self.state.page == page, |ui| {
                 self.workspace_menu(ui, page);
             });
@@ -294,7 +314,7 @@ impl Shell {
             self.state.select_page(page);
             ui.close();
         }
-        ui.separator();
+        ui.add_space(6.0);
         match page {
             Page::Editor => {
                 if ui.button("Guide de prise en main").clicked() {
@@ -363,24 +383,30 @@ impl Shell {
             }
         });
         let filter = if self.state.page == Page::Editor {
-            Some(theme::filter_menu(ui, |ui| {
-                theme::menu_section(ui, "Panneaux visibles");
-                self.panels.toolbar(ui, wide);
-                let mut journal = self.state.effective.console;
-                if ui.checkbox(&mut journal, "Afficher le journal").changed() {
-                    self.state.effective.console = journal;
-                    self.state.draft.console = journal;
-                }
-            }).rect)
+            Some(
+                theme::filter_menu(ui, |ui| {
+                    theme::menu_section(ui, "Panneaux visibles");
+                    self.panels.toolbar(ui, wide);
+                    let mut journal = self.state.effective.console;
+                    if ui.checkbox(&mut journal, "Afficher le journal").changed() {
+                        self.state.effective.console = journal;
+                        self.state.draft.console = journal;
+                    }
+                })
+                .rect,
+            )
         } else {
             None
         };
-        HeaderTools { settings: settings.rect, filter }
+        HeaderTools {
+            settings: settings.rect,
+            filter,
+        }
     }
 
     fn context_menu(&mut self, ui: &mut egui::Ui, width: f32) {
-        ui.label(RichText::new(self.state.page.title()).strong());
-        ui.separator();
+        ui.label(RichText::new(self.state.page.title()).weak());
+        ui.add_space(9.0);
         ui.spacing_mut().item_spacing.x = 5.0;
         match self.state.page {
             Page::Editor => {
@@ -460,7 +486,7 @@ impl Shell {
     fn editor_journal(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.strong("Journal de l'éditeur");
-            ui.separator();
+            ui.add_space(8.0);
             let latest = self
                 .state
                 .diagnostics

@@ -90,7 +90,11 @@ impl EditorPanels {
 
     fn section_visible(&self, index: usize, wide: bool) -> bool {
         self.visible(Dock::Elements, wide)
-            && if wide { self.left_sections[index] } else { self.compact_sections[index] }
+            && if wide {
+                self.left_sections[index]
+            } else {
+                self.compact_sections[index]
+            }
     }
 
     fn set_section(&mut self, index: usize, wide: bool, shown: bool) {
@@ -114,7 +118,10 @@ impl EditorPanels {
     }
 
     pub(crate) fn toolbar(&mut self, ui: &mut egui::Ui, wide: bool) {
-        for (index, label) in ["Afficher la hiérarchie", "Afficher les calques"].into_iter().enumerate() {
+        for (index, label) in ["Afficher la hiérarchie", "Afficher les calques"]
+            .into_iter()
+            .enumerate()
+        {
             let mut shown = self.section_visible(index, wide);
             if ui.checkbox(&mut shown, label).changed() {
                 self.set_section(index, wide, shown);
@@ -126,7 +133,7 @@ impl EditorPanels {
                 self.toggle(dock, wide);
             }
         }
-        ui.separator();
+        ui.add_space(6.0);
         if ui.button("Rétablir la disposition").clicked() {
             *self = Self::default();
         }
@@ -136,6 +143,7 @@ impl EditorPanels {
         // Bottom panel first: the file explorer spans the whole workspace.
         if self.visible(Dock::Files, true) {
             egui::TopBottomPanel::bottom("editor_files")
+                .show_separator_line(false)
                 .frame(theme::panel(ctx))
                 .resizable(true)
                 .default_height(140.0)
@@ -149,6 +157,7 @@ impl EditorPanels {
         }
         if self.visible(Dock::Elements, true) {
             egui::SidePanel::left("editor_elements")
+                .show_separator_line(false)
                 .frame(theme::panel(ctx))
                 .resizable(true)
                 .default_width(235.0)
@@ -162,6 +171,7 @@ impl EditorPanels {
         }
         if self.visible(Dock::Properties, true) {
             egui::SidePanel::right("editor_properties")
+                .show_separator_line(false)
                 .frame(theme::panel(ctx))
                 .resizable(true)
                 .default_width(300.0)
@@ -229,7 +239,7 @@ fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
         );
     }
     if sections[0] && sections[1] {
-        ui.separator();
+        ui.add_space(15.0);
     }
     if sections[1] {
         section(ui, "Calques");
@@ -247,11 +257,11 @@ fn properties(ui: &mut egui::Ui) {
     section(ui, "Inspecteur de propriétés");
     ui.strong("Aucun élément sélectionné");
     ui.small("Sélectionner un élément pour afficher ses propriétés.");
-    ui.separator();
+    ui.add_space(10.0);
     // Display the intended field layout, without editable dummy values.
     egui::Grid::new("empty_property_grid")
         .num_columns(2)
-        .striped(true)
+        .striped(false)
         .spacing([12.0, 7.0])
         .show(ui, |ui| {
             ui.strong("Propriété");

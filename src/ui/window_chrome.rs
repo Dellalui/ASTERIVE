@@ -45,10 +45,7 @@ pub(crate) fn title(
     custom: bool,
     inline_navigation: bool,
 ) -> Option<Rect> {
-    let (row, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 54.0),
-        Sense::hover(),
-    );
+    let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), Sense::hover());
     let controls_width = if custom { 141.0 } else { 0.0 };
     let title_end = row.right() - controls_width;
     let brand_end = if inline_navigation {
@@ -64,12 +61,6 @@ pub(crate) fn title(
         )
     });
     let painter = ui.painter_at(row);
-    // A continuous quiet divider replaces the ornamental neon bend.
-    let y = row.bottom() - 2.0;
-    painter.line_segment(
-        [Pos2::new(row.left(), y), Pos2::new(row.right(), y)],
-        Stroke::new(1.0_f32, super::theme::BORDER),
-    );
     if let Some(logo) = logo {
         painter.image(
             logo.id(),
@@ -94,12 +85,16 @@ pub(crate) fn title(
     );
     if custom {
         let (maximized, full) = ui.input(|i| {
-            (i.viewport().maximized.unwrap_or(false), i.viewport().fullscreen.unwrap_or(false))
+            (
+                i.viewport().maximized.unwrap_or(false),
+                i.viewport().fullscreen.unwrap_or(false),
+            )
         });
         let drag = |rect: Rect, id: &str| {
             let response = ui.interact(rect, ui.id().with(id), Sense::click_and_drag());
             if response.double_clicked() {
-                ui.ctx().send_viewport_cmd(Control::Maximize.command(maximized, full));
+                ui.ctx()
+                    .send_viewport_cmd(Control::Maximize.command(maximized, full));
             } else if response.drag_started_by(egui::PointerButton::Primary) && !full {
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
             }
