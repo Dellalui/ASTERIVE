@@ -15,7 +15,9 @@ impl Shell {
 
     pub(super) fn draw_editor(&mut self, ui: &mut egui::Ui, wide: bool) -> Rect {
         let (area, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-        if !self.settings_open && let Some(zone) = self.panels.peek {
+        if !self.settings_open
+            && let Some(zone) = self.panels.peek
+        {
             let clicked_outside = ui.input(|input| {
                 input.pointer.button_pressed(egui::PointerButton::Primary)
                     && input.pointer.interact_pos().is_some_and(|pos| {

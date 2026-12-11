@@ -858,13 +858,17 @@ mod tests {
         assert!(shell.settings_open);
         let _ = menu_click(&ctx, &mut shell, &output, "Grille 2D");
         assert_ne!(shell.state.draft, shell.state.effective);
-        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
-            key: egui::Key::Escape,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }]);
+        let _ = menu_frame(
+            &ctx,
+            &mut shell,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         assert!(!shell.settings_open);
         assert_eq!(shell.state.draft, shell.state.effective);
