@@ -47,7 +47,7 @@ Le logo et les menus Éditeur, Exemples, Apprendre, Debug et Performances partag
 
 ### Animation et présentation des menus
 
-Un clic ouvre progressivement le menu : l'opacité du popup complet évolue vers 100 % en 160 ms, avec une interpolation douce native d'egui. La flèche tourne vers le haut et revient à son orientation initiale à la fermeture. Le contenu ne change pas de taille pendant le fondu ; la fermeture reste immédiate et les fonctions d'Échap/clic extérieur sont celles du popup natif. Le filtre reste ouvert pendant les choix. Les entrées ont une hauteur minimale de 29 points et des marges horizontales, avec groupes de commandes identifiés et survol discret. Les menus conservent leurs actions et leur organisation contextuelle. L'identité visuelle est plus sobre : trait continu, moins de cadres, aide des états vides disponible au survol.
+Un clic ouvre progressivement le menu : l'opacité du popup complet évolue vers 100 % en 160 ms, avec une interpolation douce native d'egui. La flèche tourne vers le haut et revient à son orientation initiale à la fermeture. Le contenu conserve sa taille finale : le menu est révélé progressivement par clipping vertical, avec un glissement de huit points et un fondu sur 160 ms. Si le menu s'ouvre vers le haut faute de place, le mouvement est inversé. Les entrées deviennent interactives à la fin de l'ouverture ; la fermeture reste immédiate et les fonctions d'Échap/clic extérieur sont celles du popup natif. Le filtre reste ouvert pendant les choix. Les entrées ont une hauteur minimale de 29 points et des marges horizontales, avec groupes de commandes identifiés et survol discret. Les menus conservent leurs actions et leur organisation contextuelle. L'identité visuelle est plus sobre : trait continu, moins de cadres, aide des états vides disponible au survol.
 
 ### Séparations par surfaces
 
@@ -60,3 +60,7 @@ La hiérarchie, l'inspecteur et les fichiers utilisent trois nuances de fond dis
 ### Niveaux visuels des panneaux
 
 Les fonds des trois docks et du bandeau ne sont plus uniformes : une lumière douce venant du haut à gauche crée un dégradé progressif vers le bas. Les états vides de hiérarchie/calques et les propriétés se trouvent dans des groupes légèrement en retrait ; les quatre catégories de fichiers sont présentées comme des tuiles statiques, sans action ni faux fichier. Les titres sont plus compacts, les badges rouges EN DEV restent visibles. Le rendu des ombres de la scène, des menus et les poignées de redimensionnement ne changent pas. Les surfaces sont adaptées aux deux thèmes, sans nouveaux contours permanents.
+
+### Effet ascenseur
+
+Les menus de navigation, actions contextuelles, Vue et le filtre Fenêtres se déploient depuis leur bord d'ancrage. La hauteur visible augmente progressivement et le contenu descend légèrement (huit points au maximum), avec le fondu et la rotation de flèche déjà présents. Le menu ne repousse ni les autres commandes ni la scène. Les entrées restent inactives pendant les 160 ms d'ouverture ; elles retrouvent leur comportement normal à la fin du mouvement. Le filtre conserve ses cases à cocher multiples. Échap, clic extérieur et sélection ferment selon les règles existantes, immédiatement. L'ouverture vers le haut est adaptée à la place disponible.

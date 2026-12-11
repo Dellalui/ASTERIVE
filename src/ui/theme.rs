@@ -234,7 +234,10 @@ pub(crate) fn lit_surface<R>(
         .min_rect()
         .expand2(padding)
         .intersect(painter.clip_rect());
-    painter.set(background, surface_gradient(rect, ui.visuals().dark_mode, kind));
+    painter.set(
+        background,
+        surface_gradient(rect, ui.visuals().dark_mode, kind),
+    );
     result
 }
 
@@ -350,6 +353,53 @@ fn menu_style(style: &mut egui::Style) {
     style.visuals.widgets.open.corner_radius = CornerRadius::same(5);
 }
 
+/// Reveal the final popup rectangle progressively, towards the free space.
+/// The native popup keeps its final layout and position during this effect.
+fn elevator_geometry(rect: Rect, trigger: Rect, progress: f32) -> (Rect, Vec2) {
+    let progress = progress.clamp(0.0, 1.0);
+    let upwards = rect.center().y < trigger.center().y;
+    let mut reveal = rect.expand2(Vec2::new(24.0, 0.0));
+    let travel = 8.0 * (1.0 - progress);
+    if upwards {
+        reveal.min.y = rect.bottom() - rect.height() * progress;
+        (reveal, Vec2::new(0.0, travel))
+    } else {
+        reveal.max.y = rect.top() + rect.height() * progress;
+        (reveal, Vec2::new(0.0, -travel))
+    }
+}
+
+/// Apply the effect to the entire popup layer, including its frame, shadow
+/// and text. Never modify the header or scene, and never resize the popup
+/// itself. Native positioning and hit testing remain authoritative.
+fn reveal_popup(
+    ctx: &egui::Context,
+    layer: egui::LayerId,
+    rect: Rect,
+    trigger: Rect,
+    progress: f32,
+) {
+    if progress >= 1.0 {
+        return;
+    }
+    let (reveal, translation) = elevator_geometry(rect, trigger, progress);
+    let reveal = reveal.intersect(ctx.content_rect());
+    ctx.graphics_mut(|graphics| {
+        if let Some(list) = graphics.get_mut(layer) {
+            for index in 0..list.next_idx().0 {
+                list.mutate_shape(egui::layers::ShapeIdx(index), |shape| {
+                    shape.clip_rect = shape.clip_rect.translate(translation).intersect(reveal);
+                    if progress <= 0.0 || !shape.clip_rect.is_positive() {
+                        shape.shape = egui::Shape::Noop;
+                    } else {
+                        shape.shape.translate(translation);
+                    }
+                });
+            }
+        }
+    });
+}
+
 fn show_menu(
     ui: &egui::Ui,
     response: &egui::Response,
@@ -370,9 +420,10 @@ fn show_menu(
             color: Color32::from_rgba_unmultiplied(0, 0, 0, 100),
         })
         .inner_margin(Margin::same(7));
-    // Keep egui's popup ownership, keyboard focus, escape/outside-click
-    // closing and built-in time-based fade. No animation-only render loop.
-    egui::Popup::menu(response)
+    // The native Area fade provides the eased progress and repaint requests.
+    // Reuse it for the reveal, with no second clock or permanent render loop.
+    let mut animation = None;
+    let popup = egui::Popup::menu(response)
         .gap(4.0)
         .frame(frame)
         .style(menu_style)
@@ -383,9 +434,31 @@ fn show_menu(
         })
         .show(|ui| {
             ui.set_min_width(224.0);
+            let progress = if ui.is_sizing_pass() {
+                0.0
+            } else {
+                ui.opacity().clamp(0.0, 1.0)
+            };
+            animation = Some((ui.layer_id(), progress));
+            // Paint positions differ temporarily from the hit-test geometry.
+            // Suppress all actions until the menu reaches its final position,
+            // including keyboard activation of entries not yet visible.
+            if progress < 1.0 {
+                ui.disable();
+            }
             contents(ui);
         });
-    egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(response))
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(response));
+    if let (Some(popup), Some((layer, progress))) = (popup, animation) {
+        reveal_popup(
+            ui.ctx(),
+            layer,
+            popup.response.rect,
+            response.rect,
+            if open { progress } else { 0.0 },
+        );
+    }
+    open
 }
 
 fn chevron(ui: &egui::Ui, response: &egui::Response, open: bool) {
@@ -716,4 +789,124 @@ mod tests {
                 .is_empty()
         );
     }
+    #[test]
+    fn elevator_geometry_anchors_both_directions_and_finishes_at_rest() {
+        let trigger = Rect::from_min_size(egui::pos2(100.0, 200.0), Vec2::new(90.0, 30.0));
+        for (top, upwards) in [(234.0, false), (76.0, true)] {
+            let rect = Rect::from_min_size(egui::pos2(100.0, top), Vec2::new(224.0, 120.0));
+            for progress in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let (clip, shift) = elevator_geometry(rect, trigger, progress);
+                assert!((clip.height() - rect.height() * progress).abs() < 0.001);
+                if upwards {
+                    assert_eq!(clip.bottom(), rect.bottom());
+                    assert!(shift.y >= 0.0);
+                } else {
+                    assert_eq!(clip.top(), rect.top());
+                    assert!(shift.y <= 0.0);
+                }
+                assert_eq!(shift.x, 0.0);
+                assert!((shift.y.abs() - 8.0 * (1.0 - progress)).abs() < 0.001);
+            }
+        }
+    }
+
+    #[test]
+    fn actual_popup_reveals_its_layer_and_blocks_hidden_actions() {
+        let ctx = egui::Context::default();
+        apply(&ctx, Preferences::default());
+        let render = |time: f64, events: Vec<egui::Event>, hits: &mut usize| {
+            let mut id = egui::Id::NULL;
+            let mut target = None;
+            let output = ctx.run(
+                egui::RawInput {
+                    time: Some(time),
+                    screen_rect: Some(Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        Vec2::new(800.0, 600.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let response = text_trigger(ui, "Test ascenseur", false);
+                        id = egui::Popup::default_response_id(&response);
+                        show_menu(ui, &response, true, |ui| {
+                            for n in 0..4 {
+                                ui.label(format!("Entrée {n}"));
+                                ui.add_space(12.0);
+                            }
+                            let response = ui.button("Dernière action");
+                            target = Some(response.rect);
+                            if response.clicked() {
+                                *hits += 1;
+                            }
+                        });
+                    });
+                },
+            );
+            let painted = output.shapes.iter().find_map(|shape| {
+                if let egui::Shape::Text(text) = &shape.shape {
+                    if text.galley.text() == "Dernière action" {
+                        return Some((shape.clip_rect, text.visual_bounding_rect()));
+                    }
+                }
+                None
+            });
+            (id, target, painted)
+        };
+        let mut hits = 0;
+        let (id, _, _) = render(0.0, Vec::new(), &mut hits);
+        egui::Popup::open_id(&ctx, id);
+        let _ = render(0.01, Vec::new(), &mut hits);
+        let (_, target, early) = render(0.03, Vec::new(), &mut hits);
+        let target = target.expect("menu has a final layout");
+        let (early_clip, early_text) = early.expect("popup text is painted with a reveal clip");
+        assert!(
+            early_clip.bottom() < early_text.top(),
+            "Last action must still be hidden: {early_clip:?} {early_text:?}"
+        );
+
+        let pos = target.center();
+        let pointer = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = render(
+            0.04,
+            vec![egui::Event::PointerMoved(pos), pointer(true)],
+            &mut hits,
+        );
+        let _ = render(0.05, vec![pointer(false)], &mut hits);
+        assert_eq!(hits, 0, "Hidden entries must not execute");
+
+        // Test a fresh opening after the interrupted animation, then verify
+        // real painted geometry at an intermediate and a completed frame.
+        egui::Popup::close_id(&ctx, id);
+        let _ = render(0.20, Vec::new(), &mut hits);
+        egui::Popup::open_id(&ctx, id);
+        let _ = render(0.30, Vec::new(), &mut hits);
+        let (_, _, early) = render(0.32, Vec::new(), &mut hits);
+        let (_, _, middle) = render(0.38, Vec::new(), &mut hits);
+        let (_, final_target, end) = render(0.60, Vec::new(), &mut hits);
+        let (early_clip, early_text) = early.expect("reopened menu");
+        let (middle_clip, _) = middle.expect("partially revealed menu");
+        let (end_clip, end_text) = end.expect("fully revealed menu");
+        assert!(middle_clip.bottom() > early_clip.bottom());
+        assert!(end_clip.contains_rect(end_text));
+        assert!(end_text.top() > early_text.top() + 1.0);
+        let final_target = final_target.expect("settled menu layout");
+        assert!((final_target.center() - target.center()).length() < 2.0);
+
+        let _ = render(
+            0.62,
+            vec![egui::Event::PointerMoved(pos), pointer(true)],
+            &mut hits,
+        );
+        let _ = render(0.63, vec![pointer(false)], &mut hits);
+        assert_eq!(hits, 1, "The revealed entry must be usable");
+    }
+
 }

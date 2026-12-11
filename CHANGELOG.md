@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — effet ascenseur des menus
+
+- Déploiement vertical de 0 à 100 %, glissement de huit points et fondu sur 160 ms pour tous les menus utilisant le helper commun.
+- Ancrage adapté au sens d'ouverture ; actions bloquées pendant le mouvement, fermeture immédiate.
+- Deux tests supplémentaires, dont contrôle de la couche réellement peinte et des clics ; formatage précédent corrigé.
+
 ## Non publié — compilation des dégradés
 
 - Correction de l'erreur E0283 : passage direct du mesh à Painter::set, sans conversion ambiguë.
