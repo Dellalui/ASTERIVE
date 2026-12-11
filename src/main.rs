@@ -298,7 +298,12 @@ mod tests {
                     (page == Page::Debug) as usize,
                     "{page:?} {size:?}"
                 );
-                for title in ["Hiérarchie", "Calques", "Inspecteur de propriétés", "Fichiers du projet"] {
+                for title in [
+                    "Hiérarchie",
+                    "Calques",
+                    "Inspecteur de propriétés",
+                    "Fichiers du projet",
+                ] {
                     assert_eq!(
                         count(title),
                         (page == Page::Editor && size[0] >= 1240.0 && size[1] >= 700.0) as usize,
@@ -341,9 +346,17 @@ mod tests {
             (Dock::Files, "Fichiers du projet"),
         ] {
             shell.panels.toggle(dock, true);
-            assert!(!paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            assert!(
+                !paint(&mut shell, [1440.0, 900.0])
+                    .iter()
+                    .any(|s| s == title)
+            );
             shell.panels.toggle(dock, true);
-            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
+            assert!(
+                paint(&mut shell, [1440.0, 900.0])
+                    .iter()
+                    .any(|s| s == title)
+            );
         }
         shell.panels.toggle(Dock::Properties, false);
         let labels = paint(&mut shell, [800.0, 640.0]);
@@ -351,7 +364,10 @@ mod tests {
         assert!(labels.iter().any(|s| s == "Aucun élément sélectionné"));
         assert!(!labels.iter().any(|s| s == "Hiérarchie"));
         shell.state.select_page(Page::Examples);
-        assert!(!paint(&mut shell, [800.0, 640.0]).iter().any(|s| s == "Inspecteur de propriétés"));
+        assert!(
+            !paint(&mut shell, [800.0, 640.0])
+                .iter()
+                .any(|s| s == "Inspecteur de propriétés")
+        );
     }
-
 }

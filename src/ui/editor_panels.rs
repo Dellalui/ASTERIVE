@@ -180,12 +180,20 @@ fn elements(ui: &mut egui::Ui) {
     section(ui, "Hiérarchie");
     ui.small("Aucun élément dans la scène.");
     ui.label("Les objets, caméras, lumières et groupes apparaîtront ici.");
-    dev_row(ui, "Ajouter un élément", "Le modèle de scène reste à implémenter.");
+    dev_row(
+        ui,
+        "Ajouter un élément",
+        "Le modèle de scène reste à implémenter.",
+    );
     ui.separator();
     section(ui, "Calques");
     ui.small("Aucun calque créé.");
     ui.label("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
-    dev_row(ui, "Nouveau calque", "La gestion des calques n'est pas encore disponible.");
+    dev_row(
+        ui,
+        "Nouveau calque",
+        "La gestion des calques n'est pas encore disponible.",
+    );
 }
 
 fn properties(ui: &mut egui::Ui) {
@@ -226,7 +234,8 @@ fn files(ui: &mut egui::Ui) {
     ui.strong("Aucun projet ouvert");
     ui.horizontal_wrapped(|ui| {
         for kind in ["Scènes", "Code Rust", "Shaders WGSL", "Ressources"] {
-            ui.label(RichText::new(kind).strong()).on_hover_text("Catégorie prévue, pas un dossier existant.");
+            ui.label(RichText::new(kind).strong())
+                .on_hover_text("Catégorie prévue, pas un dossier existant.");
         }
     });
     ui.small("Les fichiers réellement liés au projet seront listés ici. L'ouverture de projet et la création de modules, structures ou scripts restent EN DEV.");
