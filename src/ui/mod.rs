@@ -173,40 +173,42 @@ impl Shell {
                 });
         }
 
-        egui::CentralPanel::default().frame(theme::panel(ctx)).show(ctx, |ui| {
-            match page {
+        egui::CentralPanel::default()
+            .frame(theme::panel(ctx))
+            .show(ctx, |ui| match page {
                 Page::Editor => self.editor(ui),
                 _ => {
-                    ScrollArea::vertical().id_salt(("workspace", page.title())).show(ui, |ui| {
-                        match page {
+                    ScrollArea::vertical()
+                        .id_salt(("workspace", page.title()))
+                        .show(ui, |ui| match page {
                             Page::Examples => self.examples(ui, !catalog_sidebar),
                             Page::Learn => self.learn(ui),
                             Page::Debug => self.debug(ui),
                             Page::Performance => self.performance(ui),
                             Page::Settings => self.settings_page(ui, ctx),
                             Page::Editor => unreachable!(),
-                        }
-                    });
+                        });
                 }
-            }
-        });
+            });
     }
 
     fn editor_journal(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.strong("Journal de l'éditeur");
             ui.separator();
-            let latest = self.state.diagnostics.iter().rev().find(|item| !item.example);
+            let latest = self
+                .state
+                .diagnostics
+                .iter()
+                .rev()
+                .find(|item| !item.example);
             if let Some(item) = latest {
                 let color = match item.severity {
                     Severity::Info => CYAN,
                     Severity::Warning => AMBER,
                     Severity::Error => RED,
                 };
-                ui.colored_label(
-                    color,
-                    format!("[{}] {}", item.severity.label(), item.title),
-                );
+                ui.colored_label(color, format!("[{}] {}", item.severity.label(), item.title));
             } else {
                 ui.small("Aucun événement réel");
             }
@@ -590,33 +592,36 @@ impl Shell {
                 ui.set_min_width(ui.available_width());
                 ui.label(RichText::new("Événements").strong());
                 ui.separator();
-                ScrollArea::vertical().id_salt("log_rows").max_height(240.0).show(ui, |ui| {
-                    for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
-                        if self.filter.is_some_and(|s| s != item.severity) {
-                            continue;
+                ScrollArea::vertical()
+                    .id_salt("log_rows")
+                    .max_height(240.0)
+                    .show(ui, |ui| {
+                        for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
+                            if self.filter.is_some_and(|s| s != item.severity) {
+                                continue;
+                            }
+                            let color = match item.severity {
+                                Severity::Info => CYAN,
+                                Severity::Warning => AMBER,
+                                Severity::Error => RED,
+                            };
+                            let label = format!(
+                                "[{}{}] {}",
+                                item.severity.label(),
+                                if item.example { " · DÉMO" } else { "" },
+                                item.title
+                            );
+                            if ui
+                                .selectable_label(
+                                    self.state.detail == Some(i),
+                                    RichText::new(label).color(color),
+                                )
+                                .clicked()
+                            {
+                                self.state.detail = Some(i);
+                            }
                         }
-                        let color = match item.severity {
-                            Severity::Info => CYAN,
-                            Severity::Warning => AMBER,
-                            Severity::Error => RED,
-                        };
-                        let label = format!(
-                            "[{}{}] {}",
-                            item.severity.label(),
-                            if item.example { " · DÉMO" } else { "" },
-                            item.title
-                        );
-                        if ui
-                            .selectable_label(
-                                self.state.detail == Some(i),
-                                RichText::new(label).color(color),
-                            )
-                            .clicked()
-                        {
-                            self.state.detail = Some(i);
-                        }
-                    }
-                });
+                    });
             });
             theme::card(&columns[1], false).show(&mut columns[1], |ui| {
                 ui.set_min_width(ui.available_width());

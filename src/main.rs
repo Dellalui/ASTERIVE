@@ -251,7 +251,8 @@ mod tests {
         for size in [[1440.0, 900.0], [800.0, 640.0]] {
             for page in Page::ALL {
                 let ctx = egui::Context::default();
-                let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+                let mut shell =
+                    Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
                 shell.state.select_page(page);
                 let mut labels = Vec::new();
                 // Let the layout settle before reading the actual painted text.
@@ -302,5 +303,4 @@ mod tests {
             }
         }
     }
-
 }
