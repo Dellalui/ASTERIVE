@@ -105,9 +105,16 @@ impl Shell {
             .show(&mut child, |ui| {
                 ui.horizontal(|ui| {
                     for dock in members {
+                        // A selected tab must remain readable on the blue fill.
+                        let title = egui::RichText::new(dock.tab());
+                        let title = if active == dock && ui.visuals().dark_mode {
+                            title.color(Color32::from_rgb(240, 248, 255))
+                        } else {
+                            title
+                        };
                         let tab = ui
                             .add(
-                                egui::Button::new(dock.tab())
+                                egui::Button::new(title)
                                     .selected(active == dock)
                                     .frame_when_inactive(false)
                                     .sense(Sense::click_and_drag()),

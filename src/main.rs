@@ -766,8 +766,8 @@ mod tests {
                 .any(|item| item.title == "Stress interface terminé")
         );
         let right = shell.panels.rects[Zone::Right as usize].unwrap();
-        let pos = header_menu_target(&output, right, "Moteur");
-        let _ = menu_click_at(&ctx, &mut shell, pos, "Moteur");
+        let pos = header_menu_target(&output, right, "Aperçu 3D");
+        let _ = menu_click_at(&ctx, &mut shell, pos, "Aperçu 3D");
         assert_eq!(
             shell.panels.layout.selected(Zone::Right),
             Some(Dock::Engine)
@@ -856,6 +856,9 @@ mod tests {
         let output = menu_click(&ctx, &mut shell, &output, "Appliquer");
         assert_eq!(shell.state.effective.dark, !dark);
         assert!(shell.settings_open);
+        let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Éditeur");
+        let output = menu_click_at(&ctx, &mut shell, pos, "Éditeur");
+        assert_eq!(shell.settings_tab, ui::SettingsTab::Editor);
         let _ = menu_click(&ctx, &mut shell, &output, "Grille 2D");
         assert_ne!(shell.state.draft, shell.state.effective);
         let _ = menu_frame(
@@ -877,13 +880,60 @@ mod tests {
         assert_eq!(shell.state.example, Example::Lighting);
         let pos = shell.layout.unwrap().settings.center();
         let output = menu_click_at(&ctx, &mut shell, pos, "Réglages");
-        let _ = menu_click(&ctx, &mut shell, &output, "Ouvrir les paramètres du moteur");
+        let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Éditeur");
+        let output = menu_click_at(&ctx, &mut shell, pos, "Éditeur");
+        let _ = menu_click(&ctx, &mut shell, &output, "Réglages de l’aperçu 3D");
         assert!(!shell.settings_open);
         assert_eq!(shell.state.page, Page::Editor);
         assert_eq!(
             shell.panels.layout.selected(ui::dock_layout::Zone::Right),
             Some(ui::dock_layout::Dock::Engine)
         );
+    }
+
+
+    #[test]
+    fn preference_tabs_share_draft_and_keep_dialog_centered() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let pos = shell.layout.unwrap().settings.center();
+        let output = menu_click_at(&ctx, &mut shell, pos, "Réglages");
+        let before = shell.state.effective;
+        let output = menu_click(&ctx, &mut shell, &output, "Thème sombre");
+        assert_ne!(shell.state.draft.dark, before.dark);
+        let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Éditeur");
+        let output = menu_click_at(&ctx, &mut shell, pos, "Éditeur");
+        assert_eq!(shell.settings_tab, ui::SettingsTab::Editor);
+        assert_settings_geometry(shell.settings_rect.unwrap(), ctx.content_rect());
+        let mut labels = Vec::new();
+        for shape in &output.shapes {
+            collect_visible_text(
+                &shape.shape,
+                shape.clip_rect.intersect(shell.settings_rect.unwrap()),
+                &mut labels,
+            );
+        }
+        assert!(!labels.iter().any(|label| label == "Thème sombre"));
+        assert!(labels.iter().any(|label| label == "Grille 2D"));
+        let output = menu_click(&ctx, &mut shell, &output, "Grille 2D");
+        assert_ne!(shell.state.draft.grid, before.grid);
+        let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Aide");
+        let output = menu_click_at(&ctx, &mut shell, pos, "Aide");
+        assert_eq!(shell.settings_tab, ui::SettingsTab::Help);
+        let output = menu_click(&ctx, &mut shell, &output, "Aide contextuelle");
+        assert_ne!(shell.state.draft.help, before.help);
+        assert_eq!(shell.state.effective, before);
+        assert_ne!(shell.state.draft.dark, before.dark);
+        assert_ne!(shell.state.draft.grid, before.grid);
+        let _ = menu_click(&ctx, &mut shell, &output, "Appliquer");
+        assert_eq!(shell.state.effective, shell.state.draft);
+        assert_ne!(shell.state.effective.dark, before.dark);
+        assert_ne!(shell.state.effective.grid, before.grid);
+        assert_ne!(shell.state.effective.help, before.help);
+        assert!(shell.settings_open);
+        assert_settings_geometry(shell.settings_rect.unwrap(), ctx.content_rect());
     }
 
     fn drag_tab(

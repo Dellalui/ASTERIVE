@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — préférences à onglets
+
+- Interface, Éditeur et Aide, sans accordéon ; brouillon et actions partagés.
+- Aperçu 3D clairement séparé des futurs réglages du jeu exporté, identifiants de dock inchangés.
+- Contraste du texte des onglets sélectionnés et test de navigation des préférences.
+
 ## Non publié — préférences générales modales
 
 - L'engrenage ouvre un dialogue interne centré et fixe, au-dessus de la vue courante, avec arrière-plan assombri et bloqué.

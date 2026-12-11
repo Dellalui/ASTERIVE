@@ -67,6 +67,26 @@ struct HeaderTools {
     filter: Option<egui::Rect>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SettingsTab {
+    #[default]
+    Interface,
+    Editor,
+    Help,
+}
+
+impl SettingsTab {
+    const ALL: [Self; 3] = [Self::Interface, Self::Editor, Self::Help];
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::Interface => "Interface",
+            Self::Editor => "Éditeur",
+            Self::Help => "Aide",
+        }
+    }
+}
+
 pub struct Shell {
     pub state: State,
     path: PathBuf,
@@ -85,6 +105,7 @@ pub struct Shell {
     pub(crate) custom_chrome: bool,
     pub(crate) layout: Option<LayoutMetrics>,
     pub(crate) settings_open: bool,
+    pub(crate) settings_tab: SettingsTab,
     pub(crate) settings_rect: Option<egui::Rect>,
     pub status: String,
 }
@@ -152,6 +173,7 @@ impl Shell {
             custom_chrome: true,
             layout: None,
             settings_open: false,
+            settings_tab: SettingsTab::default(),
             settings_rect: None,
             status: "Interface native · scène 3D en développement".into(),
         }
@@ -481,7 +503,7 @@ impl Shell {
                 });
                 theme::dropdown(ui, "Scène", |ui| {
                     theme::menu_section(ui, "Outils de scène");
-                    if ui.button("Paramètres du moteur").clicked() {
+                    if ui.button("Réglages de l’aperçu 3D").clicked() {
                         self.open_tool_for_context(Dock::Engine);
                         ui.close();
                     }
@@ -549,6 +571,7 @@ impl Shell {
         egui::Popup::close_all(ctx);
         self.state.cancel();
         self.panels.dragging = None;
+        self.settings_tab = SettingsTab::default();
         self.settings_open = true;
         ctx.request_repaint();
     }
@@ -556,7 +579,7 @@ impl Shell {
     fn settings_dialog(&mut self, ctx: &egui::Context) {
         let screen = ctx.content_rect();
         let width = 460.0_f32.min((screen.width() - 64.0).max(120.0));
-        let body_height = (screen.height() - 150.0).max(100.0);
+        let body_height = (screen.height() - 240.0).clamp(100.0, 170.0);
         let id = egui::Id::new("application_preferences_modal");
         let mut open_engine = false;
         let response = egui::Modal::new(id)
@@ -586,29 +609,67 @@ impl Shell {
                         }
                     });
                 });
-                ui.small("Préférences générales");
-                ui.add_space(8.0);
-                ScrollArea::vertical()
-                    .id_salt("application_preferences_body")
-                    .max_height(body_height)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        self.preferences(ui);
-                        if self.state.effective.help {
-                            ui.add_space(4.0);
-                            ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
-                        }
-                    });
-                ui.add_space(12.0);
+                ui.small("Préférences de l'éditeur uniquement");
+                ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Ouvrir les paramètres du moteur").clicked() {
-                        open_engine = true;
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Fermer").clicked() {
-                            ui.close();
+                    for tab in SettingsTab::ALL {
+                        if theme::navigation_link(ui, tab.title(), self.settings_tab == tab)
+                            .clicked()
+                        {
+                            self.settings_tab = tab;
                         }
-                    });
+                    }
+                });
+                theme::well(ui).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ScrollArea::vertical()
+                        .id_salt(("application_preferences_body", self.settings_tab as usize))
+                        .max_height(body_height)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.set_min_height(body_height);
+                            match self.settings_tab {
+                                SettingsTab::Interface => {
+                                    ui.label("Apparence et lisibilité de l'application.");
+                                    ui.add(
+                                        egui::Slider::new(
+                                            &mut self.state.draft.scale_percent,
+                                            80..=125,
+                                        )
+                                        .text("Échelle (%)"),
+                                    );
+                                    ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
+                                }
+                                SettingsTab::Editor => {
+                                    ui.label("Affichage de l'atelier et outils de travail.");
+                                    ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
+                                    ui.checkbox(
+                                        &mut self.state.draft.console,
+                                        "Console dans l'éditeur",
+                                    );
+                                    ui.add_space(5.0);
+                                    if ui.button("Réglages de l’aperçu 3D").clicked() {
+                                        open_engine = true;
+                                    }
+                                    ui.small("Aperçu de travail, pas les paramètres du jeu exporté.");
+                                }
+                                SettingsTab::Help => {
+                                    ui.label("Explications et accompagnement dans l'éditeur.");
+                                    ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
+                                    ui.small("Affiche les indications associées aux outils et préférences.");
+                                }
+                            }
+                        });
+                });
+                ui.add_space(6.0);
+                self.preference_actions(ui);
+                if self.state.effective.help {
+                    ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Fermer").clicked() {
+                        ui.close();
+                    }
                 });
             });
         self.settings_rect = Some(response.response.rect);
@@ -626,8 +687,10 @@ impl Shell {
     }
 
     fn renderer_settings(ui: &mut egui::Ui) {
-        ui.heading("Moteur graphique");
-        ui.label("Les paramètres du renderer sont encore indisponibles.");
+        ui.heading("Aperçu 3D de l'éditeur");
+        ui.label("Réglages de la vue de travail, indépendants du jeu exporté.");
+        ui.small("Les profils de rendu du jeu seront configurés séparément ; ils ne sont pas encore implémentés.");
+        ui.small("Les réglages de l'aperçu 3D sont encore indisponibles.");
         engine_settings(ui);
     }
 
@@ -703,79 +766,64 @@ impl Shell {
         );
     }
 
-    fn preferences(&mut self, ui: &mut egui::Ui) {
-        theme::card(ui, false).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            egui::CollapsingHeader::new(RichText::new("Interface").strong())
-                .default_open(true)
-                .show(ui, |ui| {
-                    ui.colored_label(GREEN, "Préférences actives");
-                    ui.add(
-                        egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125)
-                            .text("Échelle (%)"),
-                    );
-                    ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
-                    ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
-                    ui.checkbox(&mut self.state.draft.console, "Console dans l'éditeur");
-                    ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
-                    if self.state.draft != self.state.effective {
-                        ui.colored_label(AMBER, "Modifications non appliquées");
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.add(theme::primary("Appliquer")).clicked() {
-                            match self.state.apply() {
-                                Ok(()) => {
-                                    self.status = "Préférences appliquées".into();
-                                    if self.state.effective.console {
-                                        if self.panels.layout.place(Dock::Console) == Place::Hidden
-                                        {
-                                            self.panels.layout.open(Dock::Console);
-                                        }
-                                    } else {
-                                        self.panels.layout.move_to(Dock::Console, Place::Hidden);
-                                    }
-                                }
-                                Err(error) => self.state.error(
-                                    "Réglages invalides",
-                                    error.into(),
-                                    "Choisir une échelle valide.",
-                                ),
+    // Shared draft and actions for all preference tabs.
+    fn preference_actions(&mut self, ui: &mut egui::Ui) {
+        if self.state.draft == self.state.effective {
+            ui.colored_label(GREEN, "Préférences actives");
+        } else {
+            ui.colored_label(AMBER, "Modifications non appliquées");
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.add(theme::primary("Appliquer")).clicked() {
+                match self.state.apply() {
+                    Ok(()) => {
+                        self.status = "Préférences appliquées".into();
+                        if self.state.effective.console {
+                            if self.panels.layout.place(Dock::Console) == Place::Hidden {
+                                self.panels.layout.open(Dock::Console);
                             }
-                        }
-                        if ui.button("Annuler").clicked() {
-                            self.state.cancel();
-                            self.status = "Modifications annulées".into();
-                        }
-                        if ui.button("Défaut").clicked() {
-                            self.state.reset();
-                            self.status =
-                                "Valeurs par défaut proposées ; appliquer pour confirmer".into();
-                        }
-                    });
-                    if ui
-                        .add_enabled(
-                            self.state.draft == self.state.effective,
-                            egui::Button::new("Enregistrer les préférences"),
-                        )
-                        .clicked()
-                    {
-                        match self.state.effective.save(&self.path) {
-                            Ok(()) => {
-                                self.status = "Préférences enregistrées".into();
-                                self.state.info(
-                                    "Enregistrement réussi",
-                                    "Les préférences seront restaurées au prochain démarrage.",
-                                );
-                            }
-                            Err(error) => self.state.error(
-                                "Enregistrement impossible",
-                                error,
-                                "Vérifier les droits d'écriture du dossier de lancement.",
-                            ),
+                        } else {
+                            self.panels.layout.move_to(Dock::Console, Place::Hidden);
                         }
                     }
-                });
+                    Err(error) => self.state.error(
+                        "Réglages invalides",
+                        error.into(),
+                        "Choisir une échelle valide.",
+                    ),
+                }
+            }
+            if ui.button("Annuler").clicked() {
+                self.state.cancel();
+                self.status = "Modifications annulées".into();
+            }
+            if ui.button("Défaut").clicked() {
+                self.state.reset();
+                self.status = "Valeurs par défaut proposées ; appliquer pour confirmer".into();
+            }
         });
+        if ui
+            .add_enabled(
+                self.state.draft == self.state.effective,
+                egui::Button::new("Enregistrer les préférences"),
+            )
+            .clicked()
+        {
+            match self.state.effective.save(&self.path) {
+                Ok(()) => {
+                    self.status = "Préférences enregistrées".into();
+                    self.state.info(
+                        "Enregistrement réussi",
+                        "Les préférences seront restaurées au prochain démarrage.",
+                    );
+                }
+                Err(error) => self.state.error(
+                    "Enregistrement impossible",
+                    error,
+                    "Vérifier les droits d'écriture du dossier de lancement.",
+                ),
+            }
+        }
     }
 
     fn diagnostic_actions(&mut self, ui: &mut egui::Ui) {
@@ -1028,11 +1076,11 @@ impl Shell {
 fn engine_settings(ui: &mut egui::Ui) {
     for (title, items) in [
         (
-            "Affichage moteur",
+            "Affichage de l’aperçu",
             &[
                 "Résolution interne",
-                "VSync moteur",
-                "Limite FPS moteur",
+                "VSync de l’aperçu",
+                "Limite FPS de l’aperçu",
                 "Échelle de rendu",
                 "HDR",
             ][..],
@@ -1049,11 +1097,11 @@ fn engine_settings(ui: &mut egui::Ui) {
             ][..],
         ),
         (
-            "Caméra 3D",
+            "Caméra de l’éditeur",
             &["Vitesse", "Sensibilité", "Champ de vision", "Lissage"][..],
         ),
         (
-            "Environnement",
+            "Environnement d’aperçu",
             &["Ciel", "Soleil / Lune", "Atmosphère", "Terrain"][..],
         ),
         (
@@ -1073,7 +1121,7 @@ fn engine_settings(ui: &mut egui::Ui) {
             .default_open(false)
             .show(ui, |ui| {
                 for item in items {
-                    dev_row(ui, item, "Paramètre du moteur 3D : indisponible");
+                    dev_row(ui, item, "Paramètre de l’aperçu 3D : indisponible");
                 }
             });
         });
