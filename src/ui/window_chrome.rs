@@ -37,61 +37,116 @@ pub(crate) fn fullscreen(ui: &egui::Ui) {
         .send_viewport_cmd(ViewportCommand::Fullscreen(!full));
 }
 
-pub(crate) fn title(ui: &mut egui::Ui, logo: Option<&egui::TextureHandle>, custom: bool) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 5.0;
-        let width = ui.available_width();
-        let controls = if custom { 3.0 * 47.0 } else { 0.0 };
-        let (rect, response) = ui.allocate_exact_size(
-            Vec2::new((width - controls).max(1.0), 50.0),
-            if custom {
-                Sense::click_and_drag()
-            } else {
-                Sense::hover()
-            },
-        );
-        let painter = ui.painter_at(rect);
-        if let Some(logo) = logo {
-            painter.image(
-                logo.id(),
-                Rect::from_min_size(rect.min + Vec2::new(1.0, 1.0), Vec2::splat(48.0)),
-                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                Color32::WHITE,
-            );
+/// Reserve one finite title row. Menu rectangles and native drag targets
+/// are disjoint, so opening a dropdown cannot initiate a window move.
+pub(crate) fn title(
+    ui: &mut egui::Ui,
+    logo: Option<&egui::TextureHandle>,
+    custom: bool,
+    inline_navigation: bool,
+) -> Option<Rect> {
+    let (row, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), 54.0),
+        Sense::hover(),
+    );
+    let controls_width = if custom { 141.0 } else { 0.0 };
+    let title_end = row.right() - controls_width;
+    let brand_end = if inline_navigation {
+        (row.left() + 285.0).min(title_end)
+    } else {
+        title_end
+    };
+    let brand = Rect::from_min_max(row.min, Pos2::new(brand_end, row.bottom()));
+    let nav = inline_navigation.then(|| {
+        Rect::from_min_max(
+            Pos2::new(brand_end + 38.0, row.top()),
+            Pos2::new(title_end - 56.0, row.bottom()),
+        )
+    });
+    let painter = ui.painter_at(row);
+    let dark = ui.visuals().dark_mode;
+    let accent = if dark { super::theme::ACCENT } else { super::theme::BLUE };
+    // Subtle luminous identity line. A few vector strokes, no post-process.
+    let y = row.bottom() - 2.0;
+    painter.line_segment(
+        [Pos2::new(row.left(), y), Pos2::new(row.right(), y)],
+        Stroke::new(1.0_f32, super::theme::BORDER),
+    );
+    if inline_navigation {
+        let points = vec![
+            Pos2::new(row.left(), y),
+            Pos2::new(brand_end - 18.0, y),
+            Pos2::new(brand_end - 7.0, y - 3.0),
+            Pos2::new(brand_end + 27.0, row.top() + 4.0),
+            Pos2::new(brand_end + 34.0, row.top() + 2.0),
+        ];
+        if dark {
+            painter.line(points.clone(), Stroke::new(7.0_f32, Color32::from_rgba_unmultiplied(25, 167, 224, 18)));
+            painter.line(points.clone(), Stroke::new(3.0_f32, Color32::from_rgba_unmultiplied(25, 167, 224, 60)));
         }
-        let text = ui.visuals().text_color();
-        painter.text(
-            rect.min + Vec2::new(58.0, 4.0),
-            Align2::LEFT_TOP,
-            "ASTERIVE Engine",
-            FontId::proportional(23.0),
-            text,
+        painter.line(points, Stroke::new(1.4_f32, accent));
+    } else {
+        painter.line_segment(
+            [Pos2::new(row.left(), y), Pos2::new((row.left() + 265.0).min(row.right()), y)],
+            Stroke::new(1.4_f32, accent),
         );
-        painter.text(
-            rect.min + Vec2::new(59.0, 31.0),
-            Align2::LEFT_TOP,
-            "Atelier graphique · v0.1.0-dev",
-            FontId::proportional(12.0),
-            ui.visuals().weak_text_color(),
+    }
+    if let Some(logo) = logo {
+        painter.image(
+            logo.id(),
+            Rect::from_min_size(row.min + Vec2::new(1.0, 1.0), Vec2::splat(48.0)),
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
         );
-        if custom {
-            let (maximized, full) = ui.input(|i| {
-                (
-                    i.viewport().maximized.unwrap_or(false),
-                    i.viewport().fullscreen.unwrap_or(false),
-                )
-            });
+    }
+    painter.text(
+        row.min + Vec2::new(58.0, 4.0),
+        Align2::LEFT_TOP,
+        "ASTERIVE Engine",
+        FontId::proportional(23.0),
+        ui.visuals().text_color(),
+    );
+    painter.text(
+        row.min + Vec2::new(59.0, 31.0),
+        Align2::LEFT_TOP,
+        "Atelier graphique · v0.1.0-dev",
+        FontId::proportional(12.0),
+        ui.visuals().weak_text_color(),
+    );
+    if custom {
+        let (maximized, full) = ui.input(|i| {
+            (i.viewport().maximized.unwrap_or(false), i.viewport().fullscreen.unwrap_or(false))
+        });
+        let drag = |rect: Rect, id: &str| {
+            let response = ui.interact(rect, ui.id().with(id), Sense::click_and_drag());
             if response.double_clicked() {
-                ui.ctx()
-                    .send_viewport_cmd(Control::Maximize.command(maximized, full));
+                ui.ctx().send_viewport_cmd(Control::Maximize.command(maximized, full));
             } else if response.drag_started_by(egui::PointerButton::Primary) && !full {
                 ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
             }
-            for control in [Control::Minimize, Control::Maximize, Control::Close] {
-                let _ = button(ui, control, maximized, full);
-            }
+        };
+        drag(brand, "brand_drag");
+        if let Some(nav) = nav {
+            drag(
+                Rect::from_min_max(
+                    Pos2::new(nav.right() + 2.0, row.top()),
+                    Pos2::new(title_end, row.bottom()),
+                ),
+                "free_title_drag",
+            );
         }
-    });
+        let mut buttons = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("native_window_controls")
+                .max_rect(Rect::from_min_max(Pos2::new(title_end, row.top()), row.max))
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        buttons.spacing_mut().item_spacing.x = 5.0;
+        for control in [Control::Minimize, Control::Maximize, Control::Close] {
+            let _ = button(&mut buttons, control, maximized, full);
+        }
+    }
+    nav
 }
 
 fn button(ui: &mut egui::Ui, control: Control, maximized: bool, full: bool) -> egui::Response {

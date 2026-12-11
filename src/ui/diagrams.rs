@@ -4,7 +4,7 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind,
 
 pub const CYAN: Color32 = Color32::from_rgb(63, 206, 232);
 pub const GOLD: Color32 = Color32::from_rgb(245, 188, 90);
-pub const VIEW: Color32 = Color32::from_rgb(11, 19, 28);
+pub const VIEW: Color32 = Color32::from_rgb(7, 17, 27);
 
 pub fn viewport(ui: &mut egui::Ui, grid: bool) {
     let (rect, _) = ui.allocate_exact_size(

@@ -7,9 +7,9 @@ use eframe::egui::{
 
 pub const ACCENT: Color32 = Color32::from_rgb(55, 188, 241);
 pub const BLUE: Color32 = Color32::from_rgb(13, 104, 151);
-pub const BORDER: Color32 = Color32::from_rgb(46, 75, 96);
-pub const PANEL: Color32 = Color32::from_rgb(19, 34, 47);
-pub const BASE: Color32 = Color32::from_rgb(10, 19, 28);
+pub const BORDER: Color32 = Color32::from_rgb(38, 77, 102);
+pub const PANEL: Color32 = Color32::from_rgb(13, 29, 43);
+pub const BASE: Color32 = Color32::from_rgb(7, 17, 26);
 
 pub fn icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../../assets/branding/asterive.png"))
@@ -142,48 +142,94 @@ pub fn primary(text: &str) -> egui::Button<'_> {
         .min_size(Vec2::new(60.0, 30.0))
 }
 
-/// Draw a disclosure arrow with lines, rather than relying on a font glyph
-/// which may be absent from the bundled fonts.
-pub fn dropdown(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
-    let response = ui.menu_button(format!("{title}    "), contents).response;
-    let c = response.rect.right_center() - egui::vec2(10.0, 0.0);
-    let stroke = Stroke::new(1.3_f32, ui.visuals().text_color());
-    ui.painter().line_segment(
-        [c + egui::vec2(-3.0, -2.0), c + egui::vec2(0.0, 2.0)],
-        stroke,
-    );
-    ui.painter().line_segment(
-        [c + egui::vec2(0.0, 2.0), c + egui::vec2(3.0, -2.0)],
+fn chevron(ui: &egui::Ui, rect: Rect) {
+    let c = rect.right_center() - egui::vec2(10.0, 0.0);
+    let stroke = Stroke::new(1.4_f32, ui.visuals().text_color());
+    ui.painter().line(
+        vec![
+            c + egui::vec2(-3.0, -2.0),
+            c + egui::vec2(0.0, 2.0),
+            c + egui::vec2(3.0, -2.0),
+        ],
         stroke,
     );
 }
 
-pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui::Response {
-    let width = if compact { 105.0 } else { 142.0 };
-    let text = RichText::new(page.title()).size(16.0).strong();
-    ui.add(
-        egui::Button::new(if selected {
-            text.color(Color32::WHITE)
-        } else {
-            text
-        })
-        .min_size(Vec2::new(width, 42.0))
-        .selected(selected)
-        .corner_radius(8)
-        .fill(if selected {
-            BLUE
-        } else {
-            ui.visuals().widgets.inactive.bg_fill
-        })
-        .stroke(Stroke::new(
-            1.0_f32,
-            if selected {
-                ACCENT
-            } else {
-                ui.visuals().widgets.inactive.bg_stroke.color
-            },
-        )),
-    )
+/// Draw disclosure arrows, gear and filter without depending on fonts.
+pub fn dropdown(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
+    let response = ui.menu_button(format!("{title}    "), contents).response;
+    chevron(ui, response.rect);
+}
+
+pub fn navigation_menu(
+    ui: &mut egui::Ui,
+    page: Page,
+    selected: bool,
+    contents: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    let color = if ui.visuals().dark_mode { ACCENT } else { BLUE };
+    let text = RichText::new(format!("{}    ", page.title())).size(16.0);
+    let button = egui::Button::new(if selected { text.color(color).strong() } else { text })
+        .frame(false)
+        .min_size(Vec2::new(0.0, 34.0));
+    let (response, popup) =
+        egui::containers::menu::MenuButton::from_button(button).ui(ui, contents);
+    chevron(ui, response.rect);
+    if selected || response.hovered() || popup.is_some() {
+        let r = response.rect;
+        ui.painter().line_segment(
+            [egui::pos2(r.left() + 8.0, r.bottom() - 2.0),
+             egui::pos2(r.right() - 8.0, r.bottom() - 2.0)],
+            Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, color),
+        );
+    }
+    response
+}
+
+pub fn settings_button(ui: &mut egui::Ui, selected: bool) -> egui::Response {
+    let response = ui.add(
+        egui::Button::new("     Réglages")
+            .selected(selected)
+            .min_size(Vec2::new(120.0, 30.0)),
+    );
+    let c = response.rect.left_center() + egui::vec2(14.0, 0.0);
+    let color = if selected { Color32::WHITE } else { ui.visuals().text_color() };
+    let stroke = Stroke::new(1.4_f32, color);
+    let mut outline = Vec::with_capacity(33);
+    // Eight teeth, drawn as a closed outline. All positions are logical UI points.
+    for i in 0..=32 {
+        let angle = i as f32 * std::f32::consts::TAU / 32.0;
+        let radius = if i % 4 == 0 || i % 4 == 3 { 6.5 } else { 8.0 };
+        outline.push(c + Vec2::new(angle.cos(), angle.sin()) * radius);
+    }
+    ui.painter().line(outline, stroke);
+    ui.painter().circle_stroke(c, 2.8, stroke);
+    response.on_hover_text("Ouvrir les réglages de l'application")
+}
+
+pub fn filter_menu(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    use egui::containers::menu::{MenuButton, MenuConfig};
+    let button = egui::Button::new("     Fenêtres    ")
+        .min_size(Vec2::new(132.0, 30.0));
+    let (response, popup) = MenuButton::from_button(button)
+        .config(MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
+        .ui(ui, contents);
+    let c = response.rect.left_center() + egui::vec2(14.0, 0.0);
+    let color = if popup.is_some() || response.hovered() { ACCENT } else { ui.visuals().text_color() };
+    ui.painter().line(
+        vec![
+            c + egui::vec2(-7.0, -6.0),
+            c + egui::vec2(7.0, -6.0),
+            c + egui::vec2(2.0, 0.0),
+            c + egui::vec2(2.0, 6.0),
+            c + egui::vec2(-2.0, 4.0),
+            c + egui::vec2(-2.0, 0.0),
+            c + egui::vec2(-7.0, -6.0),
+        ],
+        Stroke::new(1.4_f32, color),
+    );
+    chevron(ui, response.rect);
+    response.on_hover_text("Filtrer les panneaux visibles dans l'éditeur")
 }
 
 /// Honest diagram thumbnails: generated UI primitives, not scene screenshots.

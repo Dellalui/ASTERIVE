@@ -337,7 +337,7 @@ mod tests {
 
     fn collect_text(shape: &egui::epaint::Shape, labels: &mut Vec<String>) {
         match shape {
-            egui::epaint::Shape::Text(text) => labels.push(text.galley.text().to_owned()),
+            egui::epaint::Shape::Text(text) => labels.push(text.galley.text().trim().to_owned()),
             egui::epaint::Shape::Vec(children) => {
                 for child in children {
                     collect_text(child, labels);
@@ -481,4 +481,95 @@ mod tests {
                 .any(|s| s == "Inspecteur de propriétés")
         );
     }
+    fn menu_target(output: &egui::FullOutput, label: &str) -> Pos2 {
+        fn target(shape: &egui::epaint::Shape, clip: Rect, label: &str) -> Option<Pos2> {
+            match shape {
+                egui::epaint::Shape::Text(text) if text.galley.text().trim() == label => {
+                    let bounds = text.visual_bounding_rect();
+                    clip.expand(1.0).contains_rect(bounds).then(|| bounds.center())
+                }
+                egui::epaint::Shape::Vec(children) => children.iter().rev()
+                    .find_map(|child| target(child, clip, label)),
+                _ => None,
+            }
+        }
+        output.shapes.iter().rev().find_map(|shape| target(&shape.shape, shape.clip_rect, label))
+            .unwrap_or_else(|| panic!("Missing visible menu target: {label}"))
+    }
+
+    fn menu_frame(ctx: &egui::Context, shell: &mut Shell, events: Vec<egui::Event>) -> egui::FullOutput {
+        ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1440.0, 900.0))),
+                events,
+                ..Default::default()
+            },
+            |ctx| shell.draw(ctx),
+        )
+    }
+
+    fn menu_click(ctx: &egui::Context, shell: &mut Shell, output: &egui::FullOutput, label: &str) -> egui::FullOutput {
+        let pos = menu_target(output, label);
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(pos), button(true)]);
+        let release = menu_frame(ctx, shell, vec![button(false)]);
+        assert!(
+            !release.viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag),
+            "Menu click initiated native drag: {label}"
+        );
+        let _ = menu_frame(ctx, shell, Vec::new());
+        menu_frame(ctx, shell, Vec::new())
+    }
+
+    #[test]
+    fn dropdowns_navigate_and_filter_the_actual_editor() {
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let mut output = menu_frame(&ctx, &mut shell, Vec::new());
+        for (page, action) in [
+            (Page::Examples, "Ouvrir le laboratoire"),
+            (Page::Learn, "Ouvrir le guide"),
+            (Page::Debug, "Ouvrir le diagnostic"),
+            (Page::Performance, "Ouvrir les performances"),
+            (Page::Editor, "Ouvrir l'éditeur"),
+        ] {
+            output = menu_click(&ctx, &mut shell, &output, page.title());
+            output = menu_click(&ctx, &mut shell, &output, action);
+            assert_eq!(shell.state.page, page);
+        }
+        output = menu_click(&ctx, &mut shell, &output, "Fenêtres");
+        output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
+        let mut labels = Vec::new();
+        for shape in &output.shapes {
+            collect_text(&shape.shape, &mut labels);
+        }
+        assert!(!labels.iter().any(|s| s == "Hiérarchie"));
+        assert!(labels.iter().any(|s| s == "Calques"));
+        output = menu_click(&ctx, &mut shell, &output, "Afficher le journal");
+        assert!(!shell.state.effective.console);
+        output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
+        labels.clear();
+        for shape in &output.shapes {
+            collect_text(&shape.shape, &mut labels);
+        }
+        assert!(labels.iter().any(|s| s == "Hiérarchie"));
+        // Escape closes the popup; the gear must remain a genuine button.
+        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        output = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_click(&ctx, &mut shell, &output, "Réglages");
+        assert_eq!(shell.state.page, Page::Settings);
+    }
+
 }

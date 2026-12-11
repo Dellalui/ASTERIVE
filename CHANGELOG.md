@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié — menus déroulants et filtres
+
+- Menus textuels déroulants, indication active discrète, trait lumineux et palette bleu nuit.
+- Engrenage Réglages, entonnoir Fenêtres, cinq filtres et navigation adaptative.
+- Badge EN DEV insécable ; stress de l'interface placé avant les métriques non disponibles.
+- Tests d'interaction des menus et des filtres, tests et captures existants conservés.
+
 ## Non publié — correction de disposition
 
 - Corrige le bandeau supérieur qui occupait la fenêtre : rangées à hauteur bornée et espace central préservé.

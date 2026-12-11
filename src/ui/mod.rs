@@ -22,7 +22,7 @@ pub fn dev(ui: &mut egui::Ui) {
         .corner_radius(4)
         .inner_margin(egui::Margin::symmetric(6, 3))
         .show(ui, |ui| {
-            ui.label(RichText::new("EN DEV").color(RED).strong().small());
+            ui.add(egui::Label::new(RichText::new("EN DEV").color(RED).strong().small()).extend());
         });
 }
 
@@ -207,21 +207,11 @@ impl Shell {
         egui::TopBottomPanel::top("navigation")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(20, 6)))
             .show(ctx, |ui| {
-                window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome);
-                ui.separator();
-
-                // A horizontal layout with unbounded available height centers
-                // its children in the entire window. Reserve the row first,
-                // then give each child a finite rectangle inside that row.
-                let available = ui.available_width();
-                if available >= 1100.0 {
-                    let (row, _) =
-                        ui.allocate_exact_size(egui::vec2(available, 46.0), egui::Sense::hover());
-                    let split = row.right() - 310.0;
-                    let nav_rect =
-                        egui::Rect::from_min_max(row.min, egui::pos2(split - 10.0, row.bottom()));
-                    let tools_rect =
-                        egui::Rect::from_min_max(egui::pos2(split, row.top()), row.max);
+                let inline = ui.available_width() >= 1200.0;
+                let nav_rect = window_chrome::title(
+                    ui, self.logo.as_ref(), self.custom_chrome, inline,
+                );
+                if let Some(nav_rect) = nav_rect {
                     let mut nav = ui.new_child(
                         egui::UiBuilder::new()
                             .id_salt("primary_navigation")
@@ -230,22 +220,15 @@ impl Shell {
                     );
                     nav.shrink_clip_rect(nav_rect);
                     self.navigation(&mut nav, false);
-                    let mut tools = ui.new_child(
-                        egui::UiBuilder::new()
-                            .id_salt("header_utilities")
-                            .max_rect(tools_rect)
-                            .layout(egui::Layout::right_to_left(egui::Align::Center)),
-                    );
-                    tools.shrink_clip_rect(tools_rect);
-                    self.utilities(&mut tools, wide);
                 } else {
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(available, 44.0),
-                        egui::Layout::right_to_left(egui::Align::Center),
-                        |ui| self.utilities(ui, wide),
-                    );
                     ui.horizontal_wrapped(|ui| self.navigation(ui, true));
                 }
+                // A finite utility row beneath the window controls.
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), 36.0),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| self.utilities(ui, wide),
+                );
                 ui.separator();
                 ui.horizontal_wrapped(|ui| self.context_menu(ui, width));
             })
@@ -254,23 +237,80 @@ impl Shell {
     }
 
     fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        for page in Page::ALL.into_iter().filter(|p| *p != Page::Settings) {
-            if theme::nav(ui, page, self.state.page == page, compact).clicked() {
-                self.state.select_page(page);
+        ui.spacing_mut().item_spacing.x = if compact { 4.0 } else { 8.0 };
+        let pages = [Page::Editor, Page::Examples, Page::Learn, Page::Debug, Page::Performance];
+        for (index, page) in pages.into_iter().enumerate() {
+            if index > 0 && !compact {
+                ui.separator();
             }
+            let _ = theme::navigation_menu(ui, page, self.state.page == page, |ui| {
+                self.workspace_menu(ui, page);
+            });
+        }
+    }
+
+    fn workspace_menu(&mut self, ui: &mut egui::Ui, page: Page) {
+        ui.set_min_width(205.0);
+        let open = match page {
+            Page::Editor => "Ouvrir l'éditeur",
+            Page::Examples => "Ouvrir le laboratoire",
+            Page::Learn => "Ouvrir le guide",
+            Page::Debug => "Ouvrir le diagnostic",
+            Page::Performance => "Ouvrir les performances",
+            Page::Settings => "Ouvrir les réglages",
+        };
+        if ui.button(open).clicked() {
+            self.state.select_page(page);
+            ui.close();
+        }
+        ui.separator();
+        match page {
+            Page::Editor => {
+                if ui.button("Guide de prise en main").clicked() {
+                    self.state.select_page(Page::Learn);
+                    ui.close();
+                }
+            }
+            Page::Examples => {
+                ui.small("Démonstrations 2D disponibles");
+                for example in Example::ALL.into_iter().filter(|e| e.has_diagram()) {
+                    if ui.button(example.title()).clicked() {
+                        self.state.select_example(example);
+                        ui.close();
+                    }
+                }
+            }
+            Page::Learn => {
+                if ui.button("Laboratoire d'exemples").clicked() {
+                    self.state.select_page(Page::Examples);
+                    ui.close();
+                }
+            }
+            Page::Debug => {
+                for (severity, label) in [
+                    (Severity::Error, "Voir les erreurs"),
+                    (Severity::Warning, "Voir les avertissements"),
+                    (Severity::Info, "Voir les informations"),
+                ] {
+                    if ui.button(label).clicked() {
+                        self.filter = Some(severity);
+                        self.state.select_page(Page::Debug);
+                        ui.close();
+                    }
+                }
+            }
+            Page::Performance => {
+                if ui.button("Comprendre le stress").clicked() {
+                    self.state.select_example(Example::Stress);
+                    ui.close();
+                }
+            }
+            Page::Settings => {}
         }
     }
 
     fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) {
-        if ui
-            .add(
-                egui::Button::new("Réglages")
-                    .selected(self.state.page == Page::Settings)
-                    .min_size(egui::Vec2::new(105.0, 38.0)),
-            )
-            .clicked()
-        {
+        if theme::settings_button(ui, self.state.page == Page::Settings).clicked() {
             self.state.select_page(Page::Settings);
         }
         theme::dropdown(ui, "Vue", |ui| {
@@ -287,7 +327,16 @@ impl Shell {
             }
         });
         if self.state.page == Page::Editor {
-            theme::dropdown(ui, "Fenêtres", |ui| self.panels.toolbar(ui, wide));
+            let _ = theme::filter_menu(ui, |ui| {
+                ui.set_min_width(210.0);
+                ui.strong("Panneaux visibles");
+                self.panels.toolbar(ui, wide);
+                let mut journal = self.state.effective.console;
+                if ui.checkbox(&mut journal, "Afficher le journal").changed() {
+                    self.state.effective.console = journal;
+                    self.state.draft.console = journal;
+                }
+            });
         }
     }
 
@@ -646,6 +695,9 @@ impl Shell {
         ui.label(format!("Adaptateur de l'interface : {}", self.adapter));
         ui.small("Adaptateur détecté par wgpu pour la fenêtre, pas un benchmark du moteur.");
         ui.separator();
+        self.stress_controls(ui);
+        ui.separator();
+        ui.heading("Mesures moteur");
         for metric in [
             "FPS du moteur",
             "Temps d'image / p95 / p99",
@@ -658,7 +710,6 @@ impl Shell {
             dev_row(ui, metric, "Non mesuré : renderer 3D absent");
         }
         ui.separator();
-        self.stress_controls(ui);
         dev_panel(
             ui,
             "Profilage et stress GPU",

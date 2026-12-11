@@ -16,9 +16,9 @@ impl Dock {
 
     fn button(self) -> &'static str {
         match self {
-            Self::Elements => "Éléments / calques",
-            Self::Properties => "Propriétés",
-            Self::Files => "Fichiers",
+            Self::Elements => "Hiérarchie / calques",
+            Self::Properties => "Afficher l'inspecteur",
+            Self::Files => "Afficher les fichiers",
         }
     }
 
@@ -41,6 +41,8 @@ impl Dock {
 
 pub(crate) struct EditorPanels {
     visible: [bool; 3],
+    left_sections: [bool; 2],
+    compact_sections: [bool; 2],
     pub(crate) compact: Option<Dock>,
 }
 
@@ -48,6 +50,8 @@ impl Default for EditorPanels {
     fn default() -> Self {
         Self {
             visible: [true; 3],
+            left_sections: [true; 2],
+            compact_sections: [true; 2],
             compact: None,
         }
     }
@@ -69,17 +73,54 @@ impl EditorPanels {
     pub(crate) fn toggle(&mut self, dock: Dock, wide: bool) {
         if wide {
             self.visible[dock.index()] = !self.visible[dock.index()];
+            if dock == Dock::Elements && self.visible[0] && !self.left_sections.iter().any(|&v| v) {
+                self.left_sections = [true; 2];
+            }
         } else {
             self.compact = if self.compact == Some(dock) {
                 None
             } else {
                 Some(dock)
             };
+            if self.compact == Some(Dock::Elements) && !self.compact_sections.iter().any(|&v| v) {
+                self.compact_sections = [true; 2];
+            }
+        }
+    }
+
+    fn section_visible(&self, index: usize, wide: bool) -> bool {
+        self.visible(Dock::Elements, wide)
+            && if wide { self.left_sections[index] } else { self.compact_sections[index] }
+    }
+
+    fn set_section(&mut self, index: usize, wide: bool, shown: bool) {
+        if wide {
+            if shown && !self.visible[0] {
+                self.left_sections = [false; 2];
+            }
+            self.left_sections[index] = shown;
+            self.visible[0] = self.left_sections.iter().any(|&v| v);
+        } else {
+            if shown && self.compact != Some(Dock::Elements) {
+                self.compact_sections = [false; 2];
+            }
+            self.compact_sections[index] = shown;
+            self.compact = if self.compact_sections.iter().any(|&v| v) {
+                Some(Dock::Elements)
+            } else {
+                None
+            };
         }
     }
 
     pub(crate) fn toolbar(&mut self, ui: &mut egui::Ui, wide: bool) {
-        for dock in Dock::ALL {
+        for (index, label) in ["Afficher la hiérarchie", "Afficher les calques"].into_iter().enumerate() {
+            let mut shown = self.section_visible(index, wide);
+            if ui.checkbox(&mut shown, label).changed() {
+                self.set_section(index, wide, shown);
+            }
+        }
+        for dock in Dock::ALL.into_iter().filter(|d| *d != Dock::Elements) {
             let mut visible = self.visible(dock, wide);
             if ui.checkbox(&mut visible, dock.button()).changed() {
                 self.toggle(dock, wide);
@@ -116,7 +157,7 @@ impl EditorPanels {
                 .show(ctx, |ui| {
                     ScrollArea::vertical()
                         .id_salt("scene_elements_scroll")
-                        .show(ui, elements);
+                        .show(ui, |ui| elements(ui, self.left_sections));
                 });
         }
         if self.visible(Dock::Properties, true) {
@@ -147,7 +188,7 @@ impl EditorPanels {
             .resizable(true)
             .vscroll(true)
             .show(ctx, |ui| match dock {
-                Dock::Elements => elements(ui),
+                Dock::Elements => elements(ui, self.compact_sections),
                 Dock::Properties => properties(ui),
                 Dock::Files => files(ui),
             });
@@ -158,30 +199,48 @@ impl EditorPanels {
 }
 
 fn section(ui: &mut egui::Ui, title: &str) {
-    ui.horizontal_wrapped(|ui| {
+    // Keep the entire badge on the next line if the heading leaves
+    // insufficient room. Never split EN DEV into individual letters.
+    let heading = ui.painter().layout_no_wrap(
+        title.to_owned(),
+        egui::FontId::proportional(21.0),
+        ui.visuals().text_color(),
+    );
+    if ui.available_width() >= heading.size().x + 76.0 {
+        ui.horizontal(|ui| {
+            ui.heading(title);
+            dev(ui);
+        });
+    } else {
         ui.heading(title);
         dev(ui);
-    });
+    }
 }
 
-fn elements(ui: &mut egui::Ui) {
-    section(ui, "Hiérarchie");
-    ui.small("Aucun élément dans la scène.");
-    ui.label("Les objets, caméras, lumières et groupes apparaîtront ici.");
-    dev_row(
-        ui,
-        "Ajouter un élément",
-        "Le modèle de scène reste à implémenter.",
-    );
-    ui.separator();
-    section(ui, "Calques");
-    ui.small("Aucun calque créé.");
-    ui.label("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
-    dev_row(
-        ui,
-        "Nouveau calque",
-        "La gestion des calques n'est pas encore disponible.",
-    );
+fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
+    if sections[0] {
+        section(ui, "Hiérarchie");
+        ui.small("Aucun élément dans la scène.");
+        ui.label("Les objets, caméras, lumières et groupes apparaîtront ici.");
+        dev_row(
+            ui,
+            "Ajouter un élément",
+            "Le modèle de scène reste à implémenter.",
+        );
+    }
+    if sections[0] && sections[1] {
+        ui.separator();
+    }
+    if sections[1] {
+        section(ui, "Calques");
+        ui.small("Aucun calque créé.");
+        ui.label("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
+        dev_row(
+            ui,
+            "Nouveau calque",
+            "La gestion des calques n'est pas encore disponible.",
+        );
+    }
 }
 
 fn properties(ui: &mut egui::Ui) {
@@ -251,6 +310,29 @@ mod tests {
         panels.toggle(Dock::Properties, false);
         assert_eq!(panels.compact, None);
         assert!(Dock::ALL.into_iter().all(|dock| panels.visible(dock, true)));
+    }
+
+    #[test]
+    fn filters_independently_control_hierarchy_and_layers() {
+        let mut panels = EditorPanels::default();
+        for wide in [true, false] {
+            panels.set_section(0, wide, true);
+            panels.set_section(1, wide, true);
+            panels.set_section(0, wide, false);
+            assert!(!panels.section_visible(0, wide));
+            assert!(panels.section_visible(1, wide));
+            assert!(panels.visible(Dock::Elements, wide));
+            panels.set_section(1, wide, false);
+            assert!(!panels.visible(Dock::Elements, wide));
+            panels.set_section(0, wide, true);
+            assert!(panels.section_visible(0, wide));
+            assert!(!panels.section_visible(1, wide));
+        }
+        // Opening a different compact dock must not affect wide filters.
+        panels.toggle(Dock::Properties, false);
+        assert!(panels.visible(Dock::Properties, false));
+        assert!(panels.section_visible(0, true));
+        assert!(!panels.section_visible(1, true));
     }
 
     #[test]
