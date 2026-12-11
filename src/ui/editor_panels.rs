@@ -151,16 +151,11 @@ impl EditorPanels {
                 .max_height(240.0)
                 .show(ctx, |ui| {
                     ui.set_min_height(ui.available_height());
-                    theme::lit_surface(
-                        ui,
-                        theme::Surface::Files,
-                        egui::Vec2::splat(10.0),
-                        |ui| {
-                            ScrollArea::vertical()
-                                .id_salt("project_files_scroll")
-                                .show(ui, files);
-                        },
-                    );
+                    theme::lit_surface(ui, theme::Surface::Files, egui::Vec2::splat(10.0), |ui| {
+                        ScrollArea::vertical()
+                            .id_salt("project_files_scroll")
+                            .show(ui, files);
+                    });
                 });
         }
         if self.visible(Dock::Elements, true) {
@@ -277,8 +272,9 @@ fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
         section(ui, "Calques");
         theme::well(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.small("Aucun calque créé.")
-                .on_hover_text("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
+            ui.small("Aucun calque créé.").on_hover_text(
+                "Organiser les éléments par calque, masquer ou verrouiller un groupe.",
+            );
             dev_row(
                 ui,
                 "Nouveau calque",

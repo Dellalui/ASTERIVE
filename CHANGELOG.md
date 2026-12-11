@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié — compilation des dégradés
+
+- Correction de l'erreur E0283 : passage direct du mesh à Painter::set, sans conversion ambiguë.
+- Formatage Rust actualisé ; rendu et tests existants inchangés.
+
 ## Non publié — niveaux visuels des panneaux
 
 - Dégradés directionnels du bandeau et des trois docks, groupes de données en retrait, titres compacts.

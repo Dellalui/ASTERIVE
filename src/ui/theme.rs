@@ -204,7 +204,10 @@ pub(crate) fn surface_gradient(rect: Rect, dark: bool, kind: Surface) -> egui::M
         (rect.left_top(), lighten(top_left)),
         (rect.right_top(), lighten(top_right)),
         (egui::pos2(rect.left(), rect.center().y), lighten(mid_left)),
-        (egui::pos2(rect.right(), rect.center().y), lighten(mid_right)),
+        (
+            egui::pos2(rect.right(), rect.center().y),
+            lighten(mid_right),
+        ),
         (rect.left_bottom(), base),
         (rect.right_bottom(), base),
     ] {
@@ -227,11 +230,11 @@ pub(crate) fn lit_surface<R>(
     let painter = ui.painter().clone();
     let background = painter.add(egui::Shape::Noop);
     let result = contents(ui);
-    let rect = ui.min_rect().expand2(padding).intersect(painter.clip_rect());
-    painter.set(
-        background,
-        surface_gradient(rect, ui.visuals().dark_mode, kind).into(),
-    );
+    let rect = ui
+        .min_rect()
+        .expand2(padding)
+        .intersect(painter.clip_rect());
+    painter.set(background, surface_gradient(rect, ui.visuals().dark_mode, kind));
     result
 }
 
@@ -707,7 +710,10 @@ mod tests {
                 }
             }
         }
-        assert!(surface_gradient(Rect::NOTHING, true, Surface::Header).vertices.is_empty());
+        assert!(
+            surface_gradient(Rect::NOTHING, true, Surface::Header)
+                .vertices
+                .is_empty()
+        );
     }
-
 }
