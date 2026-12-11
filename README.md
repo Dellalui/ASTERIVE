@@ -12,7 +12,7 @@ Le style reprend la maquette approuvée : logo bleu avec arc orbital extrait du 
 
 Six espaces en français : Éditeur, Exemples, Apprendre, Debug, Performances et Réglages. La scène est vide ; une grille 2D peut être affichée. Les fonctionnalités non implémentées portent un indicateur rouge **EN DEV** et les commandes moteur ne sont pas actives. Les trois schémas interactifs (projection d'un cube, incidence lumineuse, halo) sont pédagogiques, pas des rendus de scène. Le catalogue prépare aussi terrain/LOD, atmosphère, particules et stress. Les diagnostics réels et les exemples d'erreurs sont séparés.
 
-Préférences opérationnelles : thème clair/sombre, échelle de l'interface, grille, console, aide, appliquer/annuler/défaut/enregistrer, plein écran depuis Réglages. Export local des diagnostics, cinq charges de stress de l'état de l'interface. Aucun FPS, temps GPU, RAM ou VRAM du moteur n'est simulé.
+Préférences opérationnelles : thème clair/sombre, échelle de l'interface, grille, console, aide, appliquer/annuler/défaut/enregistrer, plein écran depuis Vue. Export local des diagnostics, cinq charges de stress de l'état de l'interface. Aucun FPS, temps GPU, RAM ou VRAM du moteur n'est simulé.
 
 ## Objectif de la première version
 
@@ -49,6 +49,8 @@ Rust est retenu. Ce jalon utilise egui/eframe 0.33.3, wgpu 27.0.1 et winit via e
 - [Journal des changements](CHANGELOG.md)
 
 ## Démarrage
+
+La barre de titre personnalisée contient réduire, agrandir/restaurer et fermer. La zone libre de cette barre déplace la fenêtre ; un double-clic agrandit ou restaure. Réglages est en haut à droite, Vue et Fenêtres donnent accès aux commandes contextuelles, sans panneau de préférences dupliqué. Les sous-menus changent avec l'espace actif. En cas de problème de déplacement ou redimensionnement avec le gestionnaire de fenêtres, lancer `cargo run --release -- --native-titlebar` pour retrouver les décorations système.
 
 Installer Rust stable (au minimum Rust 1.88), puis ouvrir un terminal à la racine du dépôt. Sous Windows, utiliser la chaîne MSVC avec les outils de compilation Visual Studio.
 

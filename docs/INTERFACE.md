@@ -15,7 +15,7 @@ Tout élément moteur non disponible est signalé par EN DEV rouge. Les valeurs 
 
 ### Espaces sans doublons
 
-L'Éditeur n'a plus de panneau de catalogue ou de réglages permanent. Projet est un menu de la barre d'outils et la grille reste une commande de vue. Les trois docks contextuels sont la hiérarchie/calques à gauche, l'inspecteur à droite et les fichiers du projet en bas. Le journal succinct optionnel n'affiche que le dernier événement réel et renvoie vers Debug. Le réglage existant console commande ce journal ; Debug reste accessible même si ce réglage est désactivé.
+L'Éditeur n'a plus de panneau de catalogue ou de réglages permanent. Projet est un sous-menu contextuel du bandeau et la grille est dans Vue. Les trois docks contextuels sont la hiérarchie/calques à gauche, l'inspecteur à droite et les fichiers du projet en bas. Le journal succinct optionnel n'affiche que le dernier événement réel et renvoie vers Debug. Le réglage existant console commande ce journal ; Debug reste accessible même si ce réglage est désactivé.
 
 Le catalogue illustré appartient uniquement à Exemples. À partir de 1000 points logiques, il est dans un panneau gauche redimensionnable ; en dessous, un sélecteur compact le remplace. Apprendre contient les fiches et des liens ouvrant Exemples, pas un deuxième laboratoire. Debug contient la console complète, les filtres et les explications. Performances contient les cinq charges de stress ; l'exemple Stress renvoie vers cet espace. Réglages est l'unique propriétaire des préférences générales et des paramètres moteur, avec deux colonnes au-delà de 850 points disponibles et une colonne en dessous.
 
@@ -23,9 +23,15 @@ Le style bleu/cyan, le logo et les textes EN DEV sont conservés. Le renderer 3D
 
 ### Panneaux contextuels
 
-Le menu Panneaux de l'atelier permet de masquer/réafficher indépendamment chaque dock ou rétablir la disposition. À partir de 1240 × 700 points logiques, les trois panneaux sont visibles par défaut et redimensionnables. En dessous, des boutons ouvrent un seul panneau flottant à la fois, fermable et redimensionnable. Les choix sont conservés pendant la session ; les préférences persistées ne changent pas. Les autres espaces n'affichent aucun de ces docks.
+Le menu Fenêtres du bandeau de l'Éditeur permet de masquer/réafficher indépendamment chaque dock ou rétablir la disposition. À partir de 1240 × 700 points logiques, les trois panneaux sont visibles par défaut et redimensionnables. En dessous, des boutons ouvrent un seul panneau flottant à la fois, fermable et redimensionnable. Les choix sont conservés pendant la session ; les préférences persistées ne changent pas. Les autres espaces n'affichent aucun de ces docks.
 
 La hiérarchie prévoit les objets, caméras, lumières et groupes ; les calques permettront de contrôler visibilité et verrouillage. L'inspecteur présente les futures lignes nom, type, calque, transformations, visibilité, matériau et composants, avec des valeurs absentes tant qu'aucun modèle de scène n'existe. L'explorateur annonce les catégories de fichiers (scènes, code Rust, shaders WGSL et ressources), sans inventer des chemins ou lire des fichiers hors projet. Toutes ces fonctions de scène/projet restent EN DEV ; seul le comportement des panneaux est implémenté.
+
+### Barre de titre et menus
+
+La fenêtre démarre sans les décorations du système. La première ligne conserve le logo et l'identité à gauche, avec réduire, agrandir/restaurer et fermer à droite. Glisser sur la zone de titre déplace la fenêtre ; le double-clic agrandit/restaure. Les bords et coins servent au redimensionnement en mode fenêtré. La maximisation et le plein écran sont distincts : agrandir/restaurer quitte d'abord le plein écran si nécessaire. Pour retrouver les décorations natives, relancer avec `cargo run --release -- --native-titlebar`. Le comportement du snap Windows et des différents compositeurs Linux doit encore être validé sur matériel réel.
+
+La deuxième ligne contient Éditeur, Exemples, Apprendre, Debug et Performances ; Réglages reste accessible en haut à droite, sous les commandes de fenêtre, avec Vue (plein écran, grille de l'Éditeur) et Fenêtres (docks uniquement dans l'Éditeur). En largeur compacte, les outils et les onglets occupent deux lignes. La dernière ligne est contextuelle : Projet/Scène, sélection d'exemple en compact ou ressources en large, Laboratoire, Outils de diagnostic, charge de stress, ou indication de la page Réglages. Les contrôles existants sont déplacés, pas dupliqués ; les actions non réalisées restent EN DEV. Les préférences sont toujours éditées uniquement dans Réglages.
 
 ### Identité visuelle
 

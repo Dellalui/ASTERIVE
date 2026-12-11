@@ -1,6 +1,7 @@
 mod diagrams;
 pub(crate) mod editor_panels;
 pub(crate) mod theme;
+mod window_chrome;
 
 use asterive::{
     catalog::Example,
@@ -59,6 +60,7 @@ pub struct Shell {
     appearance: Option<Preferences>,
     logo: Option<egui::TextureHandle>,
     pub(crate) panels: editor_panels::EditorPanels,
+    pub(crate) custom_chrome: bool,
     pub status: String,
 }
 
@@ -88,6 +90,7 @@ impl Shell {
             appearance: None,
             logo: None,
             panels: editor_panels::EditorPanels::default(),
+            custom_chrome: true,
             status: "Interface native · scène 3D en développement".into(),
         }
     }
@@ -109,28 +112,7 @@ impl Shell {
         let viewport = ctx.content_rect();
         let width = viewport.width();
         let editor_wide = editor_panels::EditorPanels::wide(width, viewport.height());
-        egui::TopBottomPanel::top("navigation")
-            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(12, 6)))
-            .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if let Some(logo) = &self.logo {
-                        ui.image((logo.id(), egui::Vec2::splat(56.0)));
-                    }
-                    ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("ASTERIVE").size(23.0).strong());
-                            ui.label(RichText::new("Engine").size(17.0));
-                        });
-                        ui.small("Atelier graphique · v0.1.0-dev");
-                    });
-                    ui.separator();
-                    for page in Page::ALL {
-                        if theme::nav(ui, page, self.state.page == page, width < 1100.0).clicked() {
-                            self.state.select_page(page);
-                        }
-                    }
-                });
-            });
+        self.header(ctx, width, editor_wide);
 
         egui::TopBottomPanel::bottom("status")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 4)))
@@ -184,22 +166,146 @@ impl Shell {
         egui::CentralPanel::default()
             .frame(theme::panel(ctx))
             .show(ctx, |ui| match page {
-                Page::Editor => self.editor(ui, editor_wide),
+                Page::Editor => self.editor(ui),
                 _ => {
                     ScrollArea::vertical()
                         .id_salt(("workspace", page.title()))
                         .show(ui, |ui| match page {
-                            Page::Examples => self.examples(ui, !catalog_sidebar),
+                            Page::Examples => self.examples(ui),
                             Page::Learn => self.learn(ui),
                             Page::Debug => self.debug(ui),
                             Page::Performance => self.performance(ui),
-                            Page::Settings => self.settings_page(ui, ctx),
+                            Page::Settings => self.settings_page(ui),
                             Page::Editor => unreachable!(),
                         });
                 }
             });
         if page == Page::Editor && !editor_wide {
             self.panels.floating(ctx);
+        }
+        if self.custom_chrome {
+            window_chrome::resize_edges(ctx);
+        }
+    }
+
+    fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) {
+        egui::TopBottomPanel::top("navigation")
+            .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(12, 6)))
+            .show(ctx, |ui| {
+                window_chrome::title(ui, self.logo.as_ref(), self.custom_chrome);
+                ui.separator();
+                if width >= 1150.0 {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.utilities(ui, wide);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            self.navigation(ui, false);
+                        });
+                    });
+                } else {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.utilities(ui, wide);
+                    });
+                    ui.horizontal_wrapped(|ui| self.navigation(ui, true));
+                }
+                ui.separator();
+                ui.horizontal_wrapped(|ui| self.context_menu(ui, width));
+            });
+    }
+
+    fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        for page in Page::ALL.into_iter().filter(|p| *p != Page::Settings) {
+            if theme::nav(ui, page, self.state.page == page, compact).clicked() {
+                self.state.select_page(page);
+            }
+        }
+    }
+
+    fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) {
+        if ui.add(egui::Button::new("Réglages").selected(self.state.page == Page::Settings)
+            .min_size(egui::Vec2::new(105.0, 38.0))).clicked() {
+            self.state.select_page(Page::Settings);
+        }
+        ui.menu_button("Vue ▾", |ui| {
+            if ui.button("Plein écran / fenêtré").clicked() {
+                window_chrome::fullscreen(ui);
+                ui.close();
+            }
+            if self.state.page == Page::Editor {
+                let mut grid = self.state.effective.grid;
+                if ui.checkbox(&mut grid, "Grille 2D").changed() {
+                    self.state.effective.grid = grid;
+                    self.state.draft.grid = grid;
+                }
+            }
+        });
+        if self.state.page == Page::Editor {
+            ui.menu_button("Fenêtres ▾", |ui| self.panels.toolbar(ui, wide));
+        }
+    }
+
+    fn context_menu(&mut self, ui: &mut egui::Ui, width: f32) {
+        ui.label(RichText::new(self.state.page.title()).strong());
+        ui.separator();
+        ui.spacing_mut().item_spacing.x = 12.0;
+        match self.state.page {
+            Page::Editor => {
+                ui.menu_button("Projet ▾", |ui| {
+                    dev_row(ui, "Nouveau projet", "Format de projet à définir");
+                    dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
+                    dev_row(ui, "Projets récents", "Historique non implémenté");
+                });
+                ui.menu_button("Scène ▾", |ui| {
+                    dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
+                    dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
+                    dev_row(ui, "Transformations", "Pas encore de scène");
+                    dev_row(ui, "Matériaux", "Renderer non implémenté");
+                    dev_row(ui, "Scripts", "Scripting textuel non implémenté");
+                });
+            }
+            Page::Examples if width < 1000.0 => {
+                ui.menu_button(format!("{} ▾", self.state.example.title()), |ui| {
+                    for example in Example::ALL {
+                        if ui.selectable_label(self.state.example == example, example.title()).clicked() {
+                            self.state.select_example(example);
+                            ui.close();
+                        }
+                    }
+                });
+            }
+            Page::Examples => {
+                ui.menu_button("Ressources ▾", |ui| {
+                    if ui.button("Comprendre le rendu").clicked() {
+                        self.state.select_page(Page::Learn);
+                        ui.close();
+                    }
+                });
+            }
+            Page::Learn => {
+                ui.menu_button("Laboratoire ▾", |ui| {
+                    if ui.button("Ouvrir les exemples").clicked() {
+                        self.state.select_page(Page::Examples);
+                        ui.close();
+                    }
+                });
+            }
+            Page::Debug => {
+                ui.menu_button("Outils de diagnostic ▾", |ui| {
+                    self.diagnostic_actions(ui);
+                });
+            }
+            Page::Performance => {
+                ui.menu_button(format!("Charge : {} ▾", model::STRESS_NAMES[self.stress_index]), |ui| {
+                    for (i, name) in model::STRESS_NAMES.iter().enumerate() {
+                        if ui.selectable_value(&mut self.stress_index, i, *name).clicked() {
+                            ui.close();
+                        }
+                    }
+                });
+            }
+            Page::Settings => {
+                ui.small("Application et moteur graphique");
+            }
         }
     }
 
@@ -259,33 +365,25 @@ impl Shell {
         }
     }
 
-    fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn settings_page(&mut self, ui: &mut egui::Ui) {
         ui.heading("Réglages de l'application");
         ui.label("Un seul endroit pour les préférences générales et les paramètres du moteur.");
         ui.separator();
         if ui.available_width() >= 850.0 {
             ui.columns(2, |columns| {
-                self.application_settings(&mut columns[0], ctx);
+                self.application_settings(&mut columns[0]);
                 Self::renderer_settings(&mut columns[1]);
             });
         } else {
-            self.application_settings(ui, ctx);
+            self.application_settings(ui);
             ui.separator();
             Self::renderer_settings(ui);
         }
     }
 
-    fn application_settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn application_settings(&mut self, ui: &mut egui::Ui) {
         ui.heading("Application");
         self.preferences(ui);
-        theme::card(ui, false).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.strong("Fenêtre");
-            if ui.button("Basculer plein écran / fenêtré").clicked() {
-                let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
-            }
-        });
         if self.state.effective.help {
             ui.small("Appliquer modifie l'interface ; enregistrer conserve les préférences au redémarrage.");
         }
@@ -297,54 +395,13 @@ impl Shell {
         engine_settings(ui);
     }
 
-    fn editor(&mut self, ui: &mut egui::Ui, wide: bool) {
-        theme::card(ui, false).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
-                ui.heading("Atelier");
-                ui.menu_button("Projet", |ui| {
-                    dev_row(ui, "Nouveau projet", "Format de projet à définir");
-                    dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
-                    dev_row(ui, "Projets récents", "Historique non implémenté");
-                });
-                ui.separator();
-                dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
-                dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
-                dev_row(ui, "Transformations", "Pas encore de scène");
-            });
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                let mut grid = self.state.effective.grid;
-                if ui.checkbox(&mut grid, "Grille 2D").changed() {
-                    self.state.effective.grid = grid;
-                    self.state.draft.grid = grid;
-                }
-                self.panels.toolbar(ui, wide);
-                if self.state.effective.help {
-                    ui.small("La grille sert uniquement de repère visuel.");
-                }
-            });
-        });
+    fn editor(&mut self, ui: &mut egui::Ui) {
         diagrams::viewport(ui, self.state.effective.grid);
     }
 
-    fn examples(&mut self, ui: &mut egui::Ui, compact: bool) {
+    fn examples(&mut self, ui: &mut egui::Ui) {
         ui.heading("Laboratoire d'exemples");
         ui.label("Manipuler un schéma, comprendre le principe, puis construire la version 3D.");
-        if compact {
-            egui::ComboBox::from_id_salt("example_select")
-                .selected_text(self.state.example.title())
-                .show_ui(ui, |ui| {
-                    for example in Example::ALL {
-                        if ui
-                            .selectable_label(self.state.example == example, example.title())
-                            .clicked()
-                        {
-                            self.state.select_example(example);
-                        }
-                    }
-                });
-        }
         ui.separator();
         let example = self.state.example;
         ui.heading(example.title());
@@ -481,24 +538,25 @@ impl Shell {
         });
     }
 
+    fn diagnostic_actions(&mut self, ui: &mut egui::Ui) {
+        if ui.button("Contrôler l'interface").clicked() {
+            if self.state.effective.valid() {
+                self.state.info("Contrôle local réussi", "Préférences effectives valides. Aucun contrôle de scène ou de shader n'est disponible.");
+            } else {
+                self.state.error("Préférences hors limites", "Contrôle local échoué".into(), "Restaurer les valeurs par défaut.");
+            }
+        }
+        if ui.button("Exemple d'erreur").clicked() {
+            self.state.demo_issue();
+        }
+        if ui.button("Exporter le diagnostic").clicked() {
+            self.export();
+        }
+    }
+
     fn debug(&mut self, ui: &mut egui::Ui) {
         ui.heading("Diagnostic");
         ui.label("Distinguer ce qui est détecté, ce qui est expliqué et ce qui n'est pas encore implémenté.");
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Contrôler l'interface").clicked() {
-                if self.state.effective.valid() {
-                    self.state.info("Contrôle local réussi", "Préférences effectives valides. Aucun contrôle de scène ou de shader n'est disponible.");
-                } else {
-                    self.state.error("Préférences hors limites", "Contrôle local échoué".into(), "Restaurer les valeurs par défaut.");
-                }
-            }
-            if ui.button("Exemple d'erreur").clicked() {
-                self.state.demo_issue();
-            }
-            if ui.button("Exporter le diagnostic").clicked() {
-                self.export();
-            }
-        });
         ui.label(format!("Erreurs réelles : {}", self.state.real_errors()));
         ui.separator();
         self.console(ui);
@@ -550,13 +608,6 @@ impl Shell {
     fn stress_controls(&mut self, ui: &mut egui::Ui) {
         ui.heading("Stress de l'interface");
         ui.small("Test CPU isolé des transitions d'état, sans rendu 3D ni modification de tes préférences.");
-        egui::ComboBox::from_id_salt("stress_load")
-            .selected_text(model::STRESS_NAMES[self.stress_index])
-            .show_ui(ui, |ui| {
-                for (i, name) in model::STRESS_NAMES.iter().enumerate() {
-                    ui.selectable_value(&mut self.stress_index, i, *name);
-                }
-            });
         ui.label(format!(
             "{} transitions",
             model::STRESS_LOADS[self.stress_index]

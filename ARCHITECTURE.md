@@ -82,3 +82,7 @@ La navigation sélectionne un espace propriétaire des outils : Éditeur (vue de
 ### Panneaux de l'Éditeur
 
 `src/ui/editor_panels.rs` possède les trois docks contextuels : organisation de scène (hiérarchie et calques), inspecteur et explorateur de fichiers. Visibilité indépendante en mode large (1240 × 700 points logiques minimum), un panneau flottant à la fois en mode compact. Les choix de disposition vivent uniquement pendant la session. Aucun modèle de scène, projet, calque ou fichier fictif ; la grille d'inspection est indicative, sans valeurs éditables. Les fichiers de code Rust futurs pourront contenir des modules, structs, enums et traits ; aucun langage de scripting ou éditeur de code n'est choisi à ce stade. Le catalogue et les réglages globaux restent dans leurs propres espaces.
+
+### Barre de fenêtre et navigation
+
+`src/ui/window_chrome.rs` centralise les commandes de fenêtre desktop : minimiser, maximiser/restaurer, fermer, déplacement et redimensionnement sur huit bords. Le mode par défaut désactive les décorations natives et délègue les opérations au système via ViewportCommand. Aucun calcul manuel de position ni dépendance native additionnelle. Le mode `--native-titlebar` restaure les décorations natives et désactive les commandes et poignées personnalisées. La navigation garde cinq espaces principaux et place Réglages dans la zone utilitaire en haut à droite. Les sous-menus sont des actions contextuelles, non des nouveaux espaces ni des graphes de programmation. Les panneaux de scène et les préférences restent inchangés.

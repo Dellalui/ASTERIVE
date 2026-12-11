@@ -79,27 +79,15 @@ impl EditorPanels {
     }
 
     pub(crate) fn toolbar(&mut self, ui: &mut egui::Ui, wide: bool) {
-        ui.menu_button("Panneaux", |ui| {
-            for dock in Dock::ALL {
-                let mut visible = self.visible(dock, wide);
-                if ui.checkbox(&mut visible, dock.button()).changed() {
-                    self.toggle(dock, wide);
-                }
+        for dock in Dock::ALL {
+            let mut visible = self.visible(dock, wide);
+            if ui.checkbox(&mut visible, dock.button()).changed() {
+                self.toggle(dock, wide);
             }
-            ui.separator();
-            if ui.button("Rétablir la disposition").clicked() {
-                *self = Self::default();
-            }
-        });
-        if !wide {
-            for dock in Dock::ALL {
-                if ui
-                    .selectable_label(self.visible(dock, false), dock.button())
-                    .clicked()
-                {
-                    self.toggle(dock, false);
-                }
-            }
+        }
+        ui.separator();
+        if ui.button("Rétablir la disposition").clicked() {
+            *self = Self::default();
         }
     }
 

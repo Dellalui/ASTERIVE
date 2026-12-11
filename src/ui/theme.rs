@@ -1,7 +1,7 @@
 //! Shared visual system. UI-only styling; no 3D rendering or fake metrics.
 use asterive::{catalog::Example, model::Page, settings::Preferences};
 use eframe::egui::{
-    self, Color32, CornerRadius, FontId, Frame, Margin, Pos2, Rect, RichText, Sense, Stroke,
+    self, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, Sense, Stroke,
     StrokeKind, TextStyle, Vec2,
 };
 
@@ -143,94 +143,19 @@ pub fn primary(text: &str) -> egui::Button<'_> {
 }
 
 pub fn nav(ui: &mut egui::Ui, page: Page, selected: bool, compact: bool) -> egui::Response {
-    let label = page.title();
-    let width = if compact { 92.0 } else { 124.0 };
-    let response = ui.add(
-        egui::Button::new(
-            RichText::new(if compact {
-                label.to_owned()
-            } else {
-                format!("    {label}")
-            })
-            .strong(),
-        )
-        .min_size(Vec2::new(width, 43.0))
-        .selected(selected)
-        .corner_radius(7)
-        .fill(if selected {
-            BLUE
-        } else {
-            ui.visuals().widgets.inactive.bg_fill
-        })
-        .stroke(Stroke::new(
-            1.0_f32,
-            if selected {
-                ACCENT
-            } else {
-                ui.visuals().widgets.inactive.bg_stroke.color
-            },
-        )),
-    );
-    if !compact {
-        let c = Pos2::new(response.rect.left() + 13.0, response.rect.center().y);
-        let color = if selected { Color32::WHITE } else { ACCENT };
-        let p = ui.painter();
-        let stroke = Stroke::new(1.7_f32, color);
-        let line = |a: (f32, f32), b: (f32, f32)| {
-            p.line_segment([c + Vec2::new(a.0, a.1), c + Vec2::new(b.0, b.1)], stroke);
-        };
-        match page {
-            Page::Editor => {
-                line((-7.0, 0.0), (0.0, -7.0));
-                line((0.0, -7.0), (7.0, 0.0));
-                line((-5.0, -1.0), (-5.0, 6.0));
-                line((5.0, -1.0), (5.0, 6.0));
-                line((-5.0, 6.0), (5.0, 6.0));
-            }
-            Page::Examples => {
-                line((0.0, -5.0), (0.0, 6.0));
-                line((-7.0, -6.0), (-7.0, 4.0));
-                line((-7.0, -6.0), (0.0, -5.0));
-                line((7.0, -6.0), (0.0, -5.0));
-                line((7.0, -6.0), (7.0, 4.0));
-                line((-7.0, 4.0), (0.0, 6.0));
-                line((7.0, 4.0), (0.0, 6.0));
-            }
-            Page::Learn => {
-                line((-8.0, -1.0), (0.0, -6.0));
-                line((0.0, -6.0), (8.0, -1.0));
-                line((8.0, -1.0), (0.0, 4.0));
-                line((0.0, 4.0), (-8.0, -1.0));
-                line((0.0, 4.0), (0.0, 8.0));
-            }
-            Page::Debug => {
-                for (a, b) in [
-                    ((-8.0, 0.0), (-4.0, 0.0)),
-                    ((-4.0, 0.0), (-1.0, -7.0)),
-                    ((-1.0, -7.0), (2.0, 7.0)),
-                    ((2.0, 7.0), (5.0, -2.0)),
-                    ((5.0, -2.0), (8.0, -2.0)),
-                ] {
-                    line(a, b);
-                }
-            }
-            Page::Performance => {
-                line((-6.0, 6.0), (-6.0, 0.0));
-                line((0.0, 6.0), (0.0, -4.0));
-                line((6.0, 6.0), (6.0, -8.0));
-            }
-            Page::Settings => {
-                p.circle_stroke(c, 5.0, stroke);
-                p.circle_stroke(c, 2.0, stroke);
-                for i in 0..8 {
-                    let a = i as f32 * std::f32::consts::TAU / 8.0;
-                    let v = Vec2::new(a.cos(), a.sin());
-                    p.line_segment([c + v * 5.0, c + v * 8.0], stroke);
-                }
-            }
-        }
-    }
-    response
+    let width = if compact { 105.0 } else { 142.0 };
+    let text = RichText::new(page.title()).size(16.0).strong();
+    ui.add(
+        egui::Button::new(if selected { text.color(Color32::WHITE) } else { text })
+            .min_size(Vec2::new(width, 42.0))
+            .selected(selected)
+            .corner_radius(8)
+            .fill(if selected { BLUE } else { ui.visuals().widgets.inactive.bg_fill })
+            .stroke(Stroke::new(
+                1.0_f32,
+                if selected { ACCENT } else { ui.visuals().widgets.inactive.bg_stroke.color },
+            )),
+    )
 }
 
 /// Honest diagram thumbnails: generated UI primitives, not scene screenshots.

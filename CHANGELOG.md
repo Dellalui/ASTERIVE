@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Non publié — barre de titre et navigation
+
+- Décorations système remplacées par une barre Asterive, commandes natives, déplacement et resize.
+- Navigation plus aérée, Réglages/Vue/Fenêtres en haut à droite et sous-menus contextuels.
+- Mode de secours --native-titlebar, tests des commandes et des huit bords ; aucune dépendance nouvelle.
+
 ## Non publié — panneaux contextuels
 
 - Hiérarchie et calques, inspecteur de propriétés, fichiers du projet, uniquement dans Éditeur.

@@ -15,13 +15,16 @@ use ui::Shell;
 
 fn main() -> eframe::Result {
     let smoke = std::env::args().any(|arg| arg == "--smoke-ui");
-    // Keep an ordinary native window and OS controls. Wgpu is only used
-    // by the interface in this milestone, not a 3D renderer.
+    // The fallback preserves ordinary OS decorations when a compositor
+    // does not support custom window move/resize reliably.
+    let custom_chrome = !std::env::args().any(|arg| arg == "--native-titlebar");
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
             .with_title("ASTERIVE Engine | Atelier graphique")
             .with_icon(Arc::new(ui::theme::icon()))
+            .with_decorations(!custom_chrome)
+            .with_resizable(true)
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([960.0, 640.0]),
         persist_window: false,
@@ -39,11 +42,13 @@ fn main() -> eframe::Result {
                     format!("{} · {:?}", info.name, info.backend)
                 })
                 .unwrap_or_else(|| "Non détecté".into());
-            Ok(Box::new(Shell::new(
+            let mut shell = Shell::new(
                 PathBuf::from("asterive-settings.ui"),
                 adapter,
                 smoke,
-            )))
+            );
+            shell.custom_chrome = custom_chrome;
+            Ok(Box::new(shell))
         }),
     )
 }
@@ -273,6 +278,17 @@ mod tests {
                     }
                 }
                 let count = |label: &str| labels.iter().filter(|s| s.as_str() == label).count();
+                for (title, owner) in [
+                    ("Projet", Page::Editor),
+                    ("Scène", Page::Editor),
+                    ("Fenêtres", Page::Editor),
+                    ("Outils de diagnostic", Page::Debug),
+                ] {
+                    // egui menu buttons may include a disclosure glyph in the
+                    // same galley; inspect the actual visible text.
+                    let present = labels.iter().any(|label| label.trim_end_matches(['▾', '▼', ' ']) == title);
+                    assert_eq!(present, page == owner, "{title}: {page:?} {size:?}");
+                }
                 assert_eq!(
                     count("Préférences actives"),
                     (page == Page::Settings) as usize,
