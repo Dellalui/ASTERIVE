@@ -157,7 +157,9 @@ impl Smoke {
 fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
     // All bounds are in logical points. A screenshot containing a logo is
     // not sufficient evidence that the workspace is still visible.
-    let max_header = if screen.width() >= 1150.0 {
+    let max_header = if screen.width() >= 1280.0 {
+        140.0
+    } else if screen.width() >= 1150.0 {
         205.0
     } else {
         250.0
@@ -166,6 +168,11 @@ fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
         layout.header.height() > 0.0 && layout.header.height() <= max_header,
         "Header consumes the window: {layout:?}, screen={screen:?}"
     );
+    assert!(layout.header.contains_rect(layout.settings), "Settings icon outside header: {layout:?}");
+    if let Some(filter) = layout.filter {
+        assert!(layout.header.contains_rect(filter), "Filter icon outside header: {layout:?}");
+        assert!(!layout.settings.intersects(filter), "Overlapping utility icons: {layout:?}");
+    }
     assert!(
         layout.workspace.height() >= (screen.height() * 0.22).max(100.0)
             && layout.workspace.width() >= 100.0,
@@ -290,6 +297,7 @@ mod tests {
                 }
                 let layout = shell.layout.expect("panel geometry");
                 assert_layout(layout, ctx.content_rect());
+                assert_eq!(layout.filter.is_some(), page == Page::Editor);
                 let output = output.expect("painted frame");
                 let mut visible = Vec::new();
                 for shape in &output.shapes {
@@ -301,7 +309,6 @@ mod tests {
                     "Apprendre",
                     "Debug",
                     "Performances",
-                    "Réglages",
                 ] {
                     assert!(
                         visible.iter().any(|text| text == label),
@@ -374,7 +381,6 @@ mod tests {
                 for (title, owner) in [
                     ("Projet", Page::Editor),
                     ("Scène", Page::Editor),
-                    ("Fenêtres", Page::Editor),
                     ("Outils de diagnostic", Page::Debug),
                 ] {
                     // egui menu buttons may include a disclosure glyph in the
@@ -384,6 +390,9 @@ mod tests {
                         .any(|label| label.trim_end_matches(['▾', '▼', ' ']) == title);
                     assert_eq!(present, page == owner, "{title}: {page:?} {size:?}");
                 }
+                let layout = shell.layout.expect("rendered utility icons");
+                assert_eq!(layout.filter.is_some(), page == Page::Editor, "{page:?} {size:?}");
+                assert!(layout.header.contains_rect(layout.settings));
                 assert_eq!(
                     count("Préférences actives"),
                     (page == Page::Settings) as usize,
@@ -509,20 +518,29 @@ mod tests {
     }
 
     fn menu_click(ctx: &egui::Context, shell: &mut Shell, output: &egui::FullOutput, label: &str) -> egui::FullOutput {
-        let pos = menu_target(output, label);
+        menu_click_at(ctx, shell, menu_target(output, label), label)
+    }
+
+    fn menu_click_at(ctx: &egui::Context, shell: &mut Shell, pos: Pos2, label: &str) -> egui::FullOutput {
         let button = |pressed| egui::Event::PointerButton {
             pos,
             button: egui::PointerButton::Primary,
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(pos), button(true)]);
+        let press = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(pos), button(true)]);
         let release = menu_frame(ctx, shell, vec![button(false)]);
-        assert!(
-            !release.viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag),
-            "Menu click initiated native drag: {label}"
-        );
-        let _ = menu_frame(ctx, shell, Vec::new());
+        for frame in [press, release] {
+            assert!(
+                !frame.viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag),
+                "Menu click initiated native drag: {label}"
+            );
+        }
+        // The popup has an initial sizing pass and a time-based fade.
+        // Advance the same UI for a full animation at the default test dt.
+        for _ in 0..12 {
+            let _ = menu_frame(ctx, shell, Vec::new());
+        }
         menu_frame(ctx, shell, Vec::new())
     }
 
@@ -543,7 +561,8 @@ mod tests {
             output = menu_click(&ctx, &mut shell, &output, action);
             assert_eq!(shell.state.page, page);
         }
-        output = menu_click(&ctx, &mut shell, &output, "Fenêtres");
+        let filter_pos = shell.layout.expect("editor layout").filter.expect("filter icon").center();
+        output = menu_click_at(&ctx, &mut shell, filter_pos, "Fenêtres");
         output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
         let mut labels = Vec::new();
         for shape in &output.shapes {
@@ -567,8 +586,9 @@ mod tests {
             repeat: false,
             modifiers: egui::Modifiers::NONE,
         }]);
-        output = menu_frame(&ctx, &mut shell, Vec::new());
-        let _ = menu_click(&ctx, &mut shell, &output, "Réglages");
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let settings_pos = shell.layout.expect("editor layout").settings.center();
+        let _ = menu_click_at(&ctx, &mut shell, settings_pos, "Réglages");
         assert_eq!(shell.state.page, Page::Settings);
     }
 

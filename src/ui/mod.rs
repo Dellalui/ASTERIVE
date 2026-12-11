@@ -54,6 +54,14 @@ fn dev_panel(ui: &mut egui::Ui, title: &str, reason: &str) {
 pub(crate) struct LayoutMetrics {
     pub(crate) header: egui::Rect,
     pub(crate) workspace: egui::Rect,
+    pub(crate) settings: egui::Rect,
+    pub(crate) filter: Option<egui::Rect>,
+}
+
+#[derive(Clone, Copy)]
+struct HeaderTools {
+    settings: egui::Rect,
+    filter: Option<egui::Rect>,
 }
 
 pub struct Shell {
@@ -121,7 +129,7 @@ impl Shell {
         let viewport = ctx.content_rect();
         let width = viewport.width();
         let editor_wide = editor_panels::EditorPanels::wide(width, viewport.height());
-        let header = self.header(ctx, width, editor_wide);
+        let (header, tools) = self.header(ctx, width, editor_wide);
 
         egui::TopBottomPanel::bottom("status")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(10, 4)))
@@ -194,7 +202,12 @@ impl Shell {
                 visible
             })
             .inner;
-        self.layout = Some(LayoutMetrics { header, workspace });
+        self.layout = Some(LayoutMetrics {
+            header,
+            workspace,
+            settings: tools.settings,
+            filter: tools.filter,
+        });
         if page == Page::Editor && !editor_wide {
             self.panels.floating(ctx);
         }
@@ -203,8 +216,8 @@ impl Shell {
         }
     }
 
-    fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) -> egui::Rect {
-        egui::TopBottomPanel::top("navigation")
+    fn header(&mut self, ctx: &egui::Context, width: f32, wide: bool) -> (egui::Rect, HeaderTools) {
+        let header = egui::TopBottomPanel::top("navigation")
             .frame(theme::panel(ctx).inner_margin(egui::Margin::symmetric(20, 6)))
             .show(ctx, |ui| {
                 let inline = ui.available_width() >= 1200.0;
@@ -223,26 +236,44 @@ impl Shell {
                 } else {
                     ui.horizontal_wrapped(|ui| self.navigation(ui, true));
                 }
-                // A finite utility row beneath the window controls.
-                ui.allocate_ui_with_layout(
+                // The context and utility commands share one reserved row.
+                // Neither child may inherit the height of the workspace.
+                let (row, _) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width(), 36.0),
-                    egui::Layout::right_to_left(egui::Align::Center),
-                    |ui| self.utilities(ui, wide),
+                    egui::Sense::hover(),
                 );
-                ui.separator();
-                ui.horizontal_wrapped(|ui| self.context_menu(ui, width));
-            })
-            .response
-            .rect
+                let split = row.right() - 174.0;
+                let context_rect = egui::Rect::from_min_max(
+                    row.min,
+                    egui::pos2(split - 8.0, row.bottom()),
+                );
+                let tools_rect = egui::Rect::from_min_max(
+                    egui::pos2(split, row.top()),
+                    row.max,
+                );
+                let mut context = ui.new_child(
+                    egui::UiBuilder::new()
+                        .id_salt("context_commands")
+                        .max_rect(context_rect)
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                );
+                context.shrink_clip_rect(context_rect);
+                self.context_menu(&mut context, width);
+                let mut tools = ui.new_child(
+                    egui::UiBuilder::new()
+                        .id_salt("header_utilities")
+                        .max_rect(tools_rect)
+                        .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                );
+                tools.shrink_clip_rect(tools_rect);
+                self.utilities(&mut tools, wide)
+            });
+        (header.response.rect, header.inner)
     }
 
     fn navigation(&mut self, ui: &mut egui::Ui, compact: bool) {
-        ui.spacing_mut().item_spacing.x = if compact { 4.0 } else { 8.0 };
-        let pages = [Page::Editor, Page::Examples, Page::Learn, Page::Debug, Page::Performance];
-        for (index, page) in pages.into_iter().enumerate() {
-            if index > 0 && !compact {
-                ui.separator();
-            }
+        ui.spacing_mut().item_spacing.x = if compact { 2.0 } else { 4.0 };
+        for page in [Page::Editor, Page::Examples, Page::Learn, Page::Debug, Page::Performance] {
             let _ = theme::navigation_menu(ui, page, self.state.page == page, |ui| {
                 self.workspace_menu(ui, page);
             });
@@ -250,7 +281,7 @@ impl Shell {
     }
 
     fn workspace_menu(&mut self, ui: &mut egui::Ui, page: Page) {
-        ui.set_min_width(205.0);
+        theme::menu_section(ui, "Espace de travail");
         let open = match page {
             Page::Editor => "Ouvrir l'éditeur",
             Page::Examples => "Ouvrir le laboratoire",
@@ -272,7 +303,7 @@ impl Shell {
                 }
             }
             Page::Examples => {
-                ui.small("Démonstrations 2D disponibles");
+                theme::menu_section(ui, "Démonstrations 2D");
                 for example in Example::ALL.into_iter().filter(|e| e.has_diagram()) {
                     if ui.button(example.title()).clicked() {
                         self.state.select_example(example);
@@ -287,6 +318,7 @@ impl Shell {
                 }
             }
             Page::Debug => {
+                theme::menu_section(ui, "Filtrer les diagnostics");
                 for (severity, label) in [
                     (Severity::Error, "Voir les erreurs"),
                     (Severity::Warning, "Voir les avertissements"),
@@ -309,11 +341,15 @@ impl Shell {
         }
     }
 
-    fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) {
-        if theme::settings_button(ui, self.state.page == Page::Settings).clicked() {
+    fn utilities(&mut self, ui: &mut egui::Ui, wide: bool) -> HeaderTools {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let settings = theme::settings_button(ui, self.state.page == Page::Settings);
+        if settings.clicked() {
+            egui::Popup::close_all(ui.ctx());
             self.state.select_page(Page::Settings);
         }
         theme::dropdown(ui, "Vue", |ui| {
+            theme::menu_section(ui, "Affichage");
             if ui.button("Plein écran / fenêtré").clicked() {
                 window_chrome::fullscreen(ui);
                 ui.close();
@@ -326,32 +362,36 @@ impl Shell {
                 }
             }
         });
-        if self.state.page == Page::Editor {
-            let _ = theme::filter_menu(ui, |ui| {
-                ui.set_min_width(210.0);
-                ui.strong("Panneaux visibles");
+        let filter = if self.state.page == Page::Editor {
+            Some(theme::filter_menu(ui, |ui| {
+                theme::menu_section(ui, "Panneaux visibles");
                 self.panels.toolbar(ui, wide);
                 let mut journal = self.state.effective.console;
                 if ui.checkbox(&mut journal, "Afficher le journal").changed() {
                     self.state.effective.console = journal;
                     self.state.draft.console = journal;
                 }
-            });
-        }
+            }).rect)
+        } else {
+            None
+        };
+        HeaderTools { settings: settings.rect, filter }
     }
 
     fn context_menu(&mut self, ui: &mut egui::Ui, width: f32) {
         ui.label(RichText::new(self.state.page.title()).strong());
         ui.separator();
-        ui.spacing_mut().item_spacing.x = 12.0;
+        ui.spacing_mut().item_spacing.x = 5.0;
         match self.state.page {
             Page::Editor => {
                 theme::dropdown(ui, "Projet", |ui| {
+                    theme::menu_section(ui, "Gestion du projet");
                     dev_row(ui, "Nouveau projet", "Format de projet à définir");
                     dev_row(ui, "Ouvrir un projet", "Chargeur de projet non implémenté");
                     dev_row(ui, "Projets récents", "Historique non implémenté");
                 });
                 theme::dropdown(ui, "Scène", |ui| {
+                    theme::menu_section(ui, "Outils de scène");
                     dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
                     dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
                     dev_row(ui, "Transformations", "Pas encore de scène");
@@ -360,7 +400,8 @@ impl Shell {
                 });
             }
             Page::Examples if width < 1000.0 => {
-                theme::dropdown(ui, self.state.example.title(), |ui| {
+                theme::dropdown(ui, "Sélection", |ui| {
+                    theme::menu_section(ui, "Choisir un exemple");
                     for example in Example::ALL {
                         if ui
                             .selectable_label(self.state.example == example, example.title())
@@ -390,6 +431,7 @@ impl Shell {
             }
             Page::Debug => {
                 theme::dropdown(ui, "Outils de diagnostic", |ui| {
+                    theme::menu_section(ui, "Actions");
                     self.diagnostic_actions(ui);
                 });
             }

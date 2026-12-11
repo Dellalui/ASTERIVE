@@ -52,45 +52,24 @@ pub(crate) fn title(
     let controls_width = if custom { 141.0 } else { 0.0 };
     let title_end = row.right() - controls_width;
     let brand_end = if inline_navigation {
-        (row.left() + 285.0).min(title_end)
+        (row.left() + 280.0).min(title_end)
     } else {
         title_end
     };
     let brand = Rect::from_min_max(row.min, Pos2::new(brand_end, row.bottom()));
     let nav = inline_navigation.then(|| {
         Rect::from_min_max(
-            Pos2::new(brand_end + 38.0, row.top()),
+            Pos2::new(brand_end + 12.0, row.top()),
             Pos2::new(title_end - 56.0, row.bottom()),
         )
     });
     let painter = ui.painter_at(row);
-    let dark = ui.visuals().dark_mode;
-    let accent = if dark { super::theme::ACCENT } else { super::theme::BLUE };
-    // Subtle luminous identity line. A few vector strokes, no post-process.
+    // A continuous quiet divider replaces the ornamental neon bend.
     let y = row.bottom() - 2.0;
     painter.line_segment(
         [Pos2::new(row.left(), y), Pos2::new(row.right(), y)],
         Stroke::new(1.0_f32, super::theme::BORDER),
     );
-    if inline_navigation {
-        let points = vec![
-            Pos2::new(row.left(), y),
-            Pos2::new(brand_end - 18.0, y),
-            Pos2::new(brand_end - 7.0, y - 3.0),
-            Pos2::new(brand_end + 27.0, row.top() + 4.0),
-            Pos2::new(brand_end + 34.0, row.top() + 2.0),
-        ];
-        if dark {
-            painter.line(points.clone(), Stroke::new(7.0_f32, Color32::from_rgba_unmultiplied(25, 167, 224, 18)));
-            painter.line(points.clone(), Stroke::new(3.0_f32, Color32::from_rgba_unmultiplied(25, 167, 224, 60)));
-        }
-        painter.line(points, Stroke::new(1.4_f32, accent));
-    } else {
-        painter.line_segment(
-            [Pos2::new(row.left(), y), Pos2::new((row.left() + 265.0).min(row.right()), y)],
-            Stroke::new(1.4_f32, accent),
-        );
-    }
     if let Some(logo) = logo {
         painter.image(
             logo.id(),

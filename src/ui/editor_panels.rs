@@ -220,8 +220,8 @@ fn section(ui: &mut egui::Ui, title: &str) {
 fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
     if sections[0] {
         section(ui, "Hiérarchie");
-        ui.small("Aucun élément dans la scène.");
-        ui.label("Les objets, caméras, lumières et groupes apparaîtront ici.");
+        ui.small("Aucun élément dans la scène.")
+            .on_hover_text("Les objets, caméras, lumières et groupes apparaîtront ici.");
         dev_row(
             ui,
             "Ajouter un élément",
@@ -233,8 +233,8 @@ fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
     }
     if sections[1] {
         section(ui, "Calques");
-        ui.small("Aucun calque créé.");
-        ui.label("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
+        ui.small("Aucun calque créé.")
+            .on_hover_text("Organiser les éléments par calque, masquer ou verrouiller un groupe.");
         dev_row(
             ui,
             "Nouveau calque",
@@ -273,7 +273,8 @@ fn properties(ui: &mut egui::Ui) {
                 ui.end_row();
             }
         });
-    ui.small("Grille indicative. Aucun objet ni valeur de scène n'est créé.");
+    ui.small("Grille indicative.")
+        .on_hover_text("Aucun objet ni valeur de scène n'est créé.");
 }
 
 fn files(ui: &mut egui::Ui) {
@@ -285,7 +286,8 @@ fn files(ui: &mut egui::Ui) {
                 .on_hover_text("Catégorie prévue, pas un dossier existant.");
         }
     });
-    ui.small("Les fichiers réellement liés au projet seront listés ici. L'ouverture de projet et la création de modules, structures ou scripts restent EN DEV.");
+    ui.small("Gestion des fichiers : EN DEV")
+        .on_hover_text("Les fichiers liés au projet et la création de modules, structures et scripts seront disponibles après implémentation du modèle de projet.");
 }
 
 #[cfg(test)]

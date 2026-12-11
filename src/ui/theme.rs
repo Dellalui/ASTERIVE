@@ -10,6 +10,7 @@ pub const BLUE: Color32 = Color32::from_rgb(13, 104, 151);
 pub const BORDER: Color32 = Color32::from_rgb(38, 77, 102);
 pub const PANEL: Color32 = Color32::from_rgb(13, 29, 43);
 pub const BASE: Color32 = Color32::from_rgb(7, 17, 26);
+const MENU_ANIMATION_SECONDS: f32 = 0.16;
 
 pub fn icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(include_bytes!("../../assets/branding/asterive.png"))
@@ -27,6 +28,8 @@ pub fn logo_texture(ctx: &egui::Context) -> egui::TextureHandle {
 
 pub fn apply(ctx: &egui::Context, prefs: Preferences) {
     let mut style = (*ctx.style()).clone();
+    // egui's Area fade animates the complete popup (frame and contents).
+    style.animation_time = MENU_ANIMATION_SECONDS;
     style
         .text_styles
         .insert(TextStyle::Heading, FontId::proportional(21.0));
@@ -93,24 +96,14 @@ pub fn apply(ctx: &egui::Context, prefs: Preferences) {
 }
 
 pub fn panel(ctx: &egui::Context) -> Frame {
-    let dark = ctx.style().visuals.dark_mode;
     Frame::new()
-        .fill(if dark {
+        .fill(if ctx.style().visuals.dark_mode {
             PANEL
         } else {
             Color32::from_rgb(245, 248, 252)
         })
-        .stroke(Stroke::new(
-            1.0_f32,
-            if dark {
-                BORDER
-            } else {
-                Color32::from_rgb(183, 199, 215)
-            },
-        ))
-        .corner_radius(8)
-        .inner_margin(Margin::same(12))
-        .outer_margin(Margin::same(3))
+        .inner_margin(Margin::same(10))
+        .outer_margin(Margin::same(1))
 }
 
 pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
@@ -142,23 +135,102 @@ pub fn primary(text: &str) -> egui::Button<'_> {
         .min_size(Vec2::new(60.0, 30.0))
 }
 
-fn chevron(ui: &egui::Ui, rect: Rect) {
-    let c = rect.right_center() - egui::vec2(10.0, 0.0);
-    let stroke = Stroke::new(1.4_f32, ui.visuals().text_color());
-    ui.painter().line(
-        vec![
-            c + egui::vec2(-3.0, -2.0),
-            c + egui::vec2(0.0, 2.0),
-            c + egui::vec2(3.0, -2.0),
-        ],
-        stroke,
-    );
+fn accent(ui: &egui::Ui) -> Color32 {
+    if ui.visuals().dark_mode { ACCENT } else { BLUE }
 }
 
-/// Draw disclosure arrows, gear and filter without depending on fonts.
+fn flat_control(ui: &mut egui::Ui, size: Vec2, title: &str, selected: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), title));
+    if response.hovered() || response.has_focus() || selected {
+        let fill = if ui.visuals().dark_mode {
+            Color32::from_rgb(24, 48, 65)
+        } else {
+            Color32::from_rgb(221, 236, 247)
+        };
+        ui.painter().rect_filled(rect, 5.0, fill);
+    }
+    response
+}
+
+fn text_trigger(ui: &mut egui::Ui, title: &str, selected: bool) -> egui::Response {
+    let color = if selected { accent(ui) } else { ui.visuals().text_color() };
+    let galley = ui.painter().layout_no_wrap(title.to_owned(), FontId::proportional(15.0), color);
+    // Explicit space for the disclosure icon, independent of trailing
+    // whitespace or the font's glyph metrics.
+    let response = flat_control(ui, Vec2::new(galley.size().x + 38.0, 32.0), title, false);
+    let r = response.rect;
+    ui.painter().galley(
+        egui::pos2(r.left() + 9.0, r.center().y - galley.size().y * 0.5),
+        galley,
+        color,
+    );
+    response
+}
+
+fn menu_style(style: &mut egui::Style) {
+    egui::containers::menu::menu_style(style);
+    style.spacing.button_padding = Vec2::new(10.0, 6.0);
+    style.spacing.item_spacing = Vec2::new(8.0, 4.0);
+    style.spacing.interact_size.y = 29.0;
+    style.visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
+    style.visuals.widgets.active.corner_radius = CornerRadius::same(5);
+    style.visuals.widgets.open.corner_radius = CornerRadius::same(5);
+}
+
+fn show_menu(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    keep_open: bool,
+    contents: impl FnOnce(&mut egui::Ui),
+) -> bool {
+    let frame = Frame::popup(ui.style())
+        .fill(ui.visuals().window_fill)
+        .stroke(Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color))
+        .corner_radius(7)
+        .inner_margin(Margin::same(7));
+    // Keep egui's popup ownership, keyboard focus, escape/outside-click
+    // closing and built-in time-based fade. No animation-only render loop.
+    egui::Popup::menu(response)
+        .gap(4.0)
+        .frame(frame)
+        .style(menu_style)
+        .close_behavior(if keep_open {
+            egui::PopupCloseBehavior::CloseOnClickOutside
+        } else {
+            egui::PopupCloseBehavior::CloseOnClick
+        })
+        .show(|ui| {
+            ui.set_min_width(224.0);
+            contents(ui);
+        });
+    egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(response))
+}
+
+fn chevron(ui: &egui::Ui, response: &egui::Response, open: bool) {
+    let progress = ui.ctx().animate_bool_with_time(
+        response.id.with("disclosure"),
+        open,
+        MENU_ANIMATION_SECONDS,
+    );
+    let (sin, cos) = (progress * std::f32::consts::PI).sin_cos();
+    let center = response.rect.right_center() - egui::vec2(13.0, 0.0);
+    let points = [(-3.5, -2.0), (0.0, 2.0), (3.5, -2.0)]
+        .into_iter()
+        .map(|(x, y)| center + Vec2::new(x * cos - y * sin, x * sin + y * cos))
+        .collect();
+    ui.painter().line(points, Stroke::new(1.4_f32, ui.visuals().text_color()));
+}
+
+pub fn menu_section(ui: &mut egui::Ui, title: &str) {
+    ui.label(RichText::new(title).size(12.0).weak().strong());
+    ui.add_space(1.0);
+}
+
 pub fn dropdown(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
-    let response = ui.menu_button(format!("{title}    "), contents).response;
-    chevron(ui, response.rect);
+    let response = text_trigger(ui, title, false);
+    let open = show_menu(ui, &response, false, contents);
+    chevron(ui, &response, open);
 }
 
 pub fn navigation_menu(
@@ -167,55 +239,42 @@ pub fn navigation_menu(
     selected: bool,
     contents: impl FnOnce(&mut egui::Ui),
 ) -> egui::Response {
-    let color = if ui.visuals().dark_mode { ACCENT } else { BLUE };
-    let text = RichText::new(format!("{}    ", page.title())).size(16.0);
-    let button = egui::Button::new(if selected { text.color(color).strong() } else { text })
-        .frame(false)
-        .min_size(Vec2::new(0.0, 34.0));
-    let (response, popup) =
-        egui::containers::menu::MenuButton::from_button(button).ui(ui, contents);
-    chevron(ui, response.rect);
-    if selected || response.hovered() || popup.is_some() {
+    let response = text_trigger(ui, page.title(), selected);
+    let open = show_menu(ui, &response, false, contents);
+    chevron(ui, &response, open);
+    if selected || open {
         let r = response.rect;
         ui.painter().line_segment(
-            [egui::pos2(r.left() + 8.0, r.bottom() - 2.0),
-             egui::pos2(r.right() - 8.0, r.bottom() - 2.0)],
-            Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, color),
+            [
+                egui::pos2(r.left() + 9.0, r.bottom() - 2.0),
+                egui::pos2(r.right() - 9.0, r.bottom() - 2.0),
+            ],
+            Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, accent(ui)),
         );
     }
     response
 }
 
 pub fn settings_button(ui: &mut egui::Ui, selected: bool) -> egui::Response {
-    let response = ui.add(
-        egui::Button::new("     Réglages")
-            .selected(selected)
-            .min_size(Vec2::new(120.0, 30.0)),
-    );
-    let c = response.rect.left_center() + egui::vec2(14.0, 0.0);
-    let color = if selected { Color32::WHITE } else { ui.visuals().text_color() };
-    let stroke = Stroke::new(1.4_f32, color);
+    let response = flat_control(ui, Vec2::new(34.0, 32.0), "Réglages", selected);
+    let c = response.rect.center();
+    let stroke = Stroke::new(1.5_f32, if selected { accent(ui) } else { ui.visuals().text_color() });
     let mut outline = Vec::with_capacity(33);
-    // Eight teeth, drawn as a closed outline. All positions are logical UI points.
     for i in 0..=32 {
         let angle = i as f32 * std::f32::consts::TAU / 32.0;
-        let radius = if i % 4 == 0 || i % 4 == 3 { 6.5 } else { 8.0 };
+        let radius = if i % 4 == 1 || i % 4 == 2 { 8.0 } else { 6.5 };
         outline.push(c + Vec2::new(angle.cos(), angle.sin()) * radius);
     }
     ui.painter().line(outline, stroke);
     ui.painter().circle_stroke(c, 2.8, stroke);
-    response.on_hover_text("Ouvrir les réglages de l'application")
+    response.on_hover_text("Réglages de l'application")
 }
 
 pub fn filter_menu(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) -> egui::Response {
-    use egui::containers::menu::{MenuButton, MenuConfig};
-    let button = egui::Button::new("     Fenêtres    ")
-        .min_size(Vec2::new(132.0, 30.0));
-    let (response, popup) = MenuButton::from_button(button)
-        .config(MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
-        .ui(ui, contents);
-    let c = response.rect.left_center() + egui::vec2(14.0, 0.0);
-    let color = if popup.is_some() || response.hovered() { ACCENT } else { ui.visuals().text_color() };
+    let response = flat_control(ui, Vec2::new(34.0, 32.0), "Fenêtres", false);
+    let open = show_menu(ui, &response, true, contents);
+    let c = response.rect.center();
+    let color = if open || response.hovered() { accent(ui) } else { ui.visuals().text_color() };
     ui.painter().line(
         vec![
             c + egui::vec2(-7.0, -6.0),
@@ -226,10 +285,9 @@ pub fn filter_menu(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) -> e
             c + egui::vec2(-2.0, 0.0),
             c + egui::vec2(-7.0, -6.0),
         ],
-        Stroke::new(1.4_f32, color),
+        Stroke::new(1.5_f32, color),
     );
-    chevron(ui, response.rect);
-    response.on_hover_text("Filtrer les panneaux visibles dans l'éditeur")
+    response.on_hover_text("Fenêtres : filtrer les panneaux visibles")
 }
 
 /// Honest diagram thumbnails: generated UI primitives, not scene screenshots.
@@ -332,4 +390,48 @@ mod tests {
             assert!(ctx.style().spacing.interact_size.y >= 28.0);
         }
     }
+    #[test]
+    fn actual_popup_fades_from_transparent_to_opaque_and_restarts() {
+        let ctx = egui::Context::default();
+        apply(&ctx, Preferences::default());
+        let render = |time: f64| {
+            let mut id = egui::Id::NULL;
+            let mut opacity = None;
+            let _ = ctx.run(
+                egui::RawInput {
+                    time: Some(time),
+                    screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let response = text_trigger(ui, "Test menu", false);
+                        id = egui::Popup::default_response_id(&response);
+                        show_menu(ui, &response, false, |ui| {
+                            opacity = Some(ui.opacity());
+                            ui.label("Une entrée");
+                        });
+                    });
+                },
+            );
+            (id, opacity)
+        };
+        let (id, closed) = render(0.0);
+        assert!(closed.is_none());
+        egui::Popup::open_id(&ctx, id);
+        let _ = render(0.01);
+        let early = render(0.03).1.expect("open popup");
+        let middle = render(0.09).1.expect("animating popup");
+        let end = render(0.30).1.expect("fully open popup");
+        assert!((0.0..1.0).contains(&early), "early={early}");
+        assert!(middle > early && middle < 1.0, "middle={middle}, early={early}");
+        assert!((end - 1.0).abs() < 0.001, "end={end}");
+        egui::Popup::close_id(&ctx, id);
+        assert!(render(0.40).1.is_none());
+        egui::Popup::open_id(&ctx, id);
+        let _ = render(0.50);
+        let reopened = render(0.52).1.expect("reopened popup");
+        assert!(reopened < 1.0, "reopen should animate again: {reopened}");
+    }
+
 }

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié — menus sobres et animés
+
+- Deux rangées en mode large, outils contextuels et utilitaires réunis, icônes seules pour filtre et réglages.
+- Fondu d'ouverture des dropdown sur 160 ms et rotation de la flèche ; fermeture immédiate.
+- Entrées des menus plus aérées, groupes lisibles, cadres et explications répétitives allégés.
+- Test de l'opacité réelle du popup, contrôles géométriques et clics conservés ; aucune nouvelle dépendance.
+
 ## Non publié — menus déroulants et filtres
 
 - Menus textuels déroulants, indication active discrète, trait lumineux et palette bleu nuit.
