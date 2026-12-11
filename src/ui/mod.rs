@@ -215,19 +215,13 @@ impl Shell {
                 // then give each child a finite rectangle inside that row.
                 let available = ui.available_width();
                 if available >= 1100.0 {
-                    let (row, _) = ui.allocate_exact_size(
-                        egui::vec2(available, 46.0),
-                        egui::Sense::hover(),
-                    );
+                    let (row, _) =
+                        ui.allocate_exact_size(egui::vec2(available, 46.0), egui::Sense::hover());
                     let split = row.right() - 310.0;
-                    let nav_rect = egui::Rect::from_min_max(
-                        row.min,
-                        egui::pos2(split - 10.0, row.bottom()),
-                    );
-                    let tools_rect = egui::Rect::from_min_max(
-                        egui::pos2(split, row.top()),
-                        row.max,
-                    );
+                    let nav_rect =
+                        egui::Rect::from_min_max(row.min, egui::pos2(split - 10.0, row.bottom()));
+                    let tools_rect =
+                        egui::Rect::from_min_max(egui::pos2(split, row.top()), row.max);
                     let mut nav = ui.new_child(
                         egui::UiBuilder::new()
                             .id_salt("primary_navigation")

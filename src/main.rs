@@ -157,7 +157,11 @@ impl Smoke {
 fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
     // All bounds are in logical points. A screenshot containing a logo is
     // not sufficient evidence that the workspace is still visible.
-    let max_header = if screen.width() >= 1150.0 { 205.0 } else { 250.0 };
+    let max_header = if screen.width() >= 1150.0 {
+        205.0
+    } else {
+        250.0
+    };
     assert!(
         layout.header.height() > 0.0 && layout.header.height() <= max_header,
         "Header consumes the window: {layout:?}, screen={screen:?}"
@@ -291,11 +295,24 @@ mod tests {
                 for shape in &output.shapes {
                     collect_visible_text(&shape.shape, shape.clip_rect, &mut visible);
                 }
-                for label in ["Éditeur", "Exemples", "Apprendre", "Debug", "Performances", "Réglages"] {
-                    assert!(visible.iter().any(|text| text == label), "Hidden {label}, {page:?} {size:?} {scale}%");
+                for label in [
+                    "Éditeur",
+                    "Exemples",
+                    "Apprendre",
+                    "Debug",
+                    "Performances",
+                    "Réglages",
+                ] {
+                    assert!(
+                        visible.iter().any(|text| text == label),
+                        "Hidden {label}, {page:?} {size:?} {scale}%"
+                    );
                 }
                 if page == Page::Editor {
-                    assert!(visible.iter().any(|text| text == "SCÈNE VIERGE"), "Scene hidden at {size:?} {scale}%");
+                    assert!(
+                        visible.iter().any(|text| text == "SCÈNE VIERGE"),
+                        "Scene hidden at {size:?} {scale}%"
+                    );
                 }
             }
         }
