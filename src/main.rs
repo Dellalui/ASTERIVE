@@ -65,7 +65,7 @@ impl eframe::App for Shell {
     }
 }
 
-const CAPTURES: [(Page, Option<Example>, &str); 11] = [
+const CAPTURES: [(Page, Option<Example>, &str); 15] = [
     (Page::Editor, None, "editor"),
     (Page::Examples, Some(Example::Geometry), "geometry"),
     (Page::Examples, Some(Example::Lighting), "lighting"),
@@ -75,6 +75,10 @@ const CAPTURES: [(Page, Option<Example>, &str); 11] = [
     (Page::Performance, None, "performance"),
     (Page::Settings, None, "settings"),
     (Page::Settings, None, "settings-light"),
+    (Page::Editor, None, "engine-settings"),
+    (Page::Editor, None, "stress-dock"),
+    (Page::Editor, None, "floating-engine"),
+    (Page::Editor, None, "redocked-top"),
     (Page::Editor, None, "editor-compact"),
     (Page::Editor, None, "editor-compact-properties"),
 ];
@@ -110,7 +114,12 @@ impl Smoke {
             let (_, _, name) = CAPTURES[self.stage];
             check_capture(&image, name);
             if name == "editor" {
-                check_editor_depth(&image, ctx, shell.layout.expect("captured editor layout"));
+                check_editor_depth(
+                    &image,
+                    ctx,
+                    shell.layout.expect("captured editor layout"),
+                    shell.panels.rects,
+                );
             }
             self.stage += 1;
             self.frames = 0;
@@ -130,8 +139,19 @@ impl Smoke {
             if name == "settings-light" {
                 shell.state.effective.dark = false;
                 shell.state.draft = shell.state.effective;
+            } else if matches!(name, "engine-settings" | "stress-dock" | "floating-engine" | "redocked-top") {
+                use ui::dock_layout::{Dock, Place, Zone};
+                shell.state.effective.dark = true;
+                shell.state.draft = shell.state.effective;
+                match name {
+                    "engine-settings" => shell.panels.layout.open(Dock::Engine),
+                    "stress-dock" => shell.panels.layout.open(Dock::Stress),
+                    "floating-engine" => shell.panels.layout.move_to(Dock::Engine, Place::Floating),
+                    "redocked-top" => shell.panels.layout.move_to(Dock::Engine, Place::Docked(Zone::Top)),
+                    _ => unreachable!(),
+                }
             } else if name == "editor-compact-properties" {
-                shell.panels.compact = Some(ui::editor_panels::Dock::Properties);
+                shell.panels.compact = Some(ui::dock_layout::Dock::Properties);
             } else if name == "editor-compact" {
                 shell.state.effective.dark = true;
                 shell.state.effective.scale_percent = 125;
@@ -198,8 +218,14 @@ fn assert_layout(layout: ui::LayoutMetrics, screen: egui::Rect) {
 
 /// Read pixels from the actual native screenshot, not merely from palette
 /// constants. Coordinates are derived from the panel bounds of that frame.
-fn check_editor_depth(image: &ColorImage, ctx: &egui::Context, layout: ui::LayoutMetrics) {
-    use egui::{Color32, Id, Pos2, containers::panel::PanelState};
+fn check_editor_depth(
+    image: &ColorImage,
+    ctx: &egui::Context,
+    layout: ui::LayoutMetrics,
+    zones: [Option<egui::Rect>; 5],
+) {
+    use egui::{Color32, Pos2};
+    use ui::dock_layout::Zone;
     use ui::theme::{Surface, surface_color};
 
     let screen = ctx.content_rect();
@@ -218,14 +244,13 @@ fn check_editor_depth(image: &ColorImage, ctx: &egui::Context, layout: ui::Layou
             .max(a.b().abs_diff(b.b()))
     };
     let mut colors = Vec::new();
-    for (id, kind) in [
-        ("editor_elements", Surface::Elements),
-        ("editor_properties", Surface::Properties),
-        ("editor_files", Surface::Files),
+    for (zone, kind) in [
+        (Zone::Left, Surface::Elements),
+        (Zone::Right, Surface::Properties),
+        (Zone::LeftLower, Surface::Files),
     ] {
-        let rect = PanelState::load(ctx, Id::new(id))
-            .expect("visible wide editor panel")
-            .rect;
+        let id = zone.title();
+        let rect = zones[zone as usize].expect("visible wide editor panel");
         // The narrow outer padding is free of text and nested groups.
         let x = rect.right() - 4.0;
         let point = Pos2::new(x, rect.bottom() - 5.0);
@@ -375,7 +400,8 @@ mod tests {
                 }
                 let layout = shell.layout.expect("panel geometry");
                 assert_layout(layout, ctx.content_rect());
-                assert_eq!(layout.filter.is_some(), page == Page::Editor);
+                let editor = matches!(page, Page::Editor | Page::Debug | Page::Performance);
+                assert_eq!(layout.filter.is_some(), editor);
                 let output = output.expect("painted frame");
                 let mut visible = Vec::new();
                 for shape in &output.shapes {
@@ -398,8 +424,7 @@ mod tests {
                 for (title, owner) in [
                     ("Guide", asterive::model::Workspace::Learn),
                     ("Exemples", asterive::model::Workspace::Learn),
-                    ("Debug", asterive::model::Workspace::Diagnostic),
-                    ("Performances", asterive::model::Workspace::Diagnostic),
+                    // Diagnostics are no longer page-level tabs; they live in the scene workspace.
                 ] {
                     assert_eq!(
                         header_labels.iter().any(|text| text == title),
@@ -407,7 +432,7 @@ mod tests {
                         "Related tab {title}: {page:?} {size:?} {scale}%"
                     );
                 }
-                if page == Page::Editor {
+                if editor {
                     assert!(
                         visible.iter().any(|text| text == "SCÈNE VIERGE"),
                         "Scene hidden at {size:?} {scale}%"
@@ -448,20 +473,17 @@ mod tests {
 
     #[test]
     fn workspace_controls_do_not_leak_into_other_pages() {
+        use ui::dock_layout::{Dock, Zone};
         for size in [[1440.0, 900.0], [800.0, 640.0]] {
+            let wide = size[0] >= 1240.0;
             for page in Page::ALL {
                 let ctx = egui::Context::default();
-                let mut shell =
-                    Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+                let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
                 shell.state.select_page(page);
                 let mut labels = Vec::new();
-                // Let the layout settle before reading the actual painted text.
-                for _ in 0..3 {
+                for _ in 0..4 {
                     let output = ctx.run(
-                        RawInput {
-                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
-                            ..Default::default()
-                        },
+                        RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))), ..Default::default() },
                         |ctx| shell.draw(ctx),
                     );
                     labels.clear();
@@ -469,84 +491,48 @@ mod tests {
                         collect_text(&shape.shape, &mut labels);
                     }
                 }
-                let count = |label: &str| labels.iter().filter(|s| s.as_str() == label).count();
-                for (title, owner) in [
-                    ("Projet", Page::Editor),
-                    ("Scène", Page::Editor),
-                    ("Outils de diagnostic", Page::Debug),
-                ] {
-                    // egui menu buttons may include a disclosure glyph in the
-                    // same galley; inspect the actual visible text.
-                    let present = labels
-                        .iter()
-                        .any(|label| label.trim_end_matches(['▾', '▼', ' ']) == title);
-                    assert_eq!(present, page == owner, "{title}: {page:?} {size:?}");
+                let has = |label: &str| labels.iter().any(|s| s == label);
+                let editor = matches!(page, Page::Editor | Page::Debug | Page::Performance);
+                assert_eq!(has("Projet"), editor);
+                assert_eq!(has("Scène"), editor);
+                assert_eq!(has("Préférences actives"), page == Page::Settings);
+                assert_eq!(has("Exemples prêts à l'emploi"), page == Page::Examples && size[0] >= 1000.0);
+                assert_eq!(has("Laboratoire d'exemples"), page == Page::Examples);
+                assert_eq!(has("Aucun projet ouvert"), editor && wide);
+                assert_eq!(has("Aucun élément sélectionné"), editor && wide);
+                assert_eq!(has("Contrôler l'interface"), page == Page::Editor && wide);
+                assert_eq!(has("Debug 3D"), page == Page::Debug);
+                assert_eq!(has("Mesures moteur"), page == Page::Performance);
+                assert!(!has("Stress de l'interface"), "stress has its own dock");
+                assert_eq!(shell.layout.unwrap().filter.is_some(), editor);
+                if editor {
+                    assert!(has("SCÈNE VIERGE"), "{page:?} {size:?}");
+                    if wide {
+                        assert!(shell.panels.rects[Zone::LeftLower as usize].is_some());
+                        let expected = match page {
+                            Page::Debug => Dock::Debug,
+                            Page::Performance => Dock::Performance,
+                            _ => Dock::Console,
+                        };
+                        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(expected));
+                    }
+                } else {
+                    assert!(shell.panels.rects.iter().all(Option::is_none));
                 }
-                let layout = shell.layout.expect("rendered utility icons");
-                assert_eq!(
-                    layout.filter.is_some(),
-                    page == Page::Editor,
-                    "{page:?} {size:?}"
-                );
-                assert!(layout.header.contains_rect(layout.settings));
-                assert_eq!(
-                    count("Préférences actives"),
-                    (page == Page::Settings) as usize,
-                    "{page:?} {size:?}"
-                );
-                assert_eq!(
-                    count("Exemples prêts à l'emploi"),
-                    (page == Page::Examples && size[0] >= 1000.0) as usize,
-                    "{page:?} {size:?}"
-                );
-                assert_eq!(
-                    count("Laboratoire d'exemples"),
-                    (page == Page::Examples) as usize,
-                    "{page:?} {size:?}"
-                );
-                assert_eq!(
-                    count("Journal de l'éditeur"),
-                    (page == Page::Editor) as usize,
-                    "{page:?} {size:?}"
-                );
-                assert_eq!(
-                    count("Console"),
-                    (page == Page::Debug) as usize,
-                    "{page:?} {size:?}"
-                );
-                for title in [
-                    "Hiérarchie",
-                    "Calques",
-                    "Inspecteur de propriétés",
-                    "Fichiers du projet",
-                ] {
-                    assert_eq!(
-                        count(title),
-                        (page == Page::Editor && size[0] >= 1240.0 && size[1] >= 700.0) as usize,
-                        "{title}: {page:?} {size:?}"
-                    );
-                }
-                assert_eq!(
-                    count("Stress de l'interface"),
-                    (page == Page::Performance) as usize,
-                    "{page:?} {size:?}"
-                );
             }
         }
     }
+
     #[test]
     fn editor_docks_hide_reopen_and_compact_inspector_renders() {
-        use ui::editor_panels::Dock;
+        use ui::dock_layout::Dock;
         let ctx = egui::Context::default();
         let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
         let paint = |shell: &mut Shell, size: [f32; 2]| {
             let mut labels = Vec::new();
-            for _ in 0..3 {
+            for _ in 0..4 {
                 let output = ctx.run(
-                    RawInput {
-                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
-                        ..Default::default()
-                    },
+                    RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))), ..Default::default() },
                     |ctx| shell.draw(ctx),
                 );
                 labels.clear();
@@ -557,44 +543,33 @@ mod tests {
             labels
         };
         for (dock, title) in [
-            (Dock::Elements, "Hiérarchie"),
-            (Dock::Properties, "Inspecteur de propriétés"),
-            (Dock::Files, "Fichiers du projet"),
+            (Dock::Hierarchy, "Aucun élément dans la scène."),
+            (Dock::Layers, "Aucun calque créé."),
+            (Dock::Properties, "Aucun élément sélectionné"),
+            (Dock::Files, "Aucun projet ouvert"),
         ] {
+            shell.panels.open(dock, true);
+            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
             shell.panels.toggle(dock, true);
-            assert!(
-                !paint(&mut shell, [1440.0, 900.0])
-                    .iter()
-                    .any(|s| s == title)
-            );
+            assert!(!paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
             shell.panels.toggle(dock, true);
-            assert!(
-                paint(&mut shell, [1440.0, 900.0])
-                    .iter()
-                    .any(|s| s == title)
-            );
+            assert!(paint(&mut shell, [1440.0, 900.0]).iter().any(|s| s == title));
         }
+        let before = shell.panels.layout.clone();
         shell.panels.toggle(Dock::Properties, false);
         let labels = paint(&mut shell, [800.0, 640.0]);
-        assert!(labels.iter().any(|s| s == "Inspecteur de propriétés"));
         assert!(labels.iter().any(|s| s == "Aucun élément sélectionné"));
-        assert!(!labels.iter().any(|s| s == "Hiérarchie"));
+        assert!(!labels.iter().any(|s| s == "Aucun élément dans la scène."));
+        assert_eq!(shell.panels.layout, before);
         shell.state.select_page(Page::Examples);
-        assert!(
-            !paint(&mut shell, [800.0, 640.0])
-                .iter()
-                .any(|s| s == "Inspecteur de propriétés")
-        );
+        assert!(!paint(&mut shell, [800.0, 640.0]).iter().any(|s| s == "Aucun élément sélectionné"));
     }
+
     fn menu_target(output: &egui::FullOutput, label: &str) -> Pos2 {
         header_menu_target(output, Rect::EVERYTHING, label)
     }
 
-    fn header_menu_target(
-        output: &egui::FullOutput,
-        header: Rect,
-        label: &str,
-    ) -> Pos2 {
+    fn header_menu_target(output: &egui::FullOutput, header: Rect, label: &str) -> Pos2 {
         fn target(shape: &egui::epaint::Shape, clip: Rect, label: &str) -> Option<Pos2> {
             match shape {
                 egui::epaint::Shape::Text(text) if text.galley.text().trim() == label => {
@@ -678,77 +653,125 @@ mod tests {
 
     #[test]
     fn dropdowns_navigate_and_filter_the_actual_editor() {
+        use ui::dock_layout::{Dock, Place, Zone};
         let ctx = egui::Context::default();
         let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let mut output = menu_frame(&ctx, &mut shell, Vec::new());
-        for (group, page, action) in [
-            ("Apprendre", Page::Examples, "Exemples"),
-            ("Diagnostic", Page::Performance, "Performances"),
-            ("Apprendre", Page::Learn, "Guide"),
-            ("Diagnostic", Page::Debug, "Console et debug"),
+        for (group, destination, page) in [
+            ("Apprendre", "Exemples", Page::Examples),
+            ("Diagnostic", "Performances", Page::Editor),
+            ("Apprendre", "Guide", Page::Learn),
+            ("Diagnostic", "Debug", Page::Editor),
         ] {
             output = menu_click(&ctx, &mut shell, &output, group);
-            output = menu_click(&ctx, &mut shell, &output, action);
+            output = menu_click(&ctx, &mut shell, &output, destination);
             assert_eq!(shell.state.page, page);
         }
-        // Related pages are accessible directly, without opening another popup.
-        let pos = header_menu_target(
-            &output,
-            shell.layout.expect("layout").header,
-            "Performances",
-        );
-        output = menu_click_at(&ctx, &mut shell, pos, "Performances");
-        assert_eq!(shell.state.page, Page::Performance);
-        output = menu_click(&ctx, &mut shell, &output, "Debug");
-        assert_eq!(shell.state.page, Page::Debug);
-        output = menu_click(&ctx, &mut shell, &output, "Apprendre");
-        output = menu_click(&ctx, &mut shell, &output, "Guide");
-        output = menu_click(&ctx, &mut shell, &output, "Exemples");
-        assert_eq!(shell.state.page, Page::Examples);
-        output = menu_click(&ctx, &mut shell, &output, "Guide");
-        assert_eq!(shell.state.page, Page::Learn);
-        let _ = menu_click(&ctx, &mut shell, &output, "Éditeur");
-        assert_eq!(shell.state.page, Page::Editor);
-        let filter_pos = shell
-            .layout
-            .expect("editor layout")
-            .filter
-            .expect("filter icon")
-            .center();
-        output = menu_click_at(&ctx, &mut shell, filter_pos, "Fenêtres");
+        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Debug));
+        let bottom = shell.panels.rects[Zone::Bottom as usize].unwrap();
+        let pos = header_menu_target(&output, bottom, "Perf.");
+        output = menu_click_at(&ctx, &mut shell, pos, "Perf.");
+        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Performance));
+        let pos = header_menu_target(&output, bottom, "Stress");
+        output = menu_click_at(&ctx, &mut shell, pos, "Stress");
+        assert_eq!(shell.panels.layout.selected(Zone::Bottom), Some(Dock::Stress));
+        let output = menu_click(&ctx, &mut shell, &output, "Exécuter le stress interface");
+        assert!(shell.state.diagnostics.iter().any(|item| item.title == "Stress interface terminé"));
+        let right = shell.panels.rects[Zone::Right as usize].unwrap();
+        let pos = header_menu_target(&output, right, "Moteur");
+        let _ = menu_click_at(&ctx, &mut shell, pos, "Moteur");
+        assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Engine));
+        let filter = shell.layout.unwrap().filter.unwrap().center();
+        let mut output = menu_click_at(&ctx, &mut shell, filter, "Fenêtres");
         output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
-        let mut labels = Vec::new();
-        for shape in &output.shapes {
-            collect_text(&shape.shape, &mut labels);
-        }
-        assert!(!labels.iter().any(|s| s == "Hiérarchie"));
-        assert!(labels.iter().any(|s| s == "Calques"));
+        assert_eq!(shell.panels.layout.place(Dock::Hierarchy), Place::Hidden);
+        assert_eq!(shell.panels.layout.selected(Zone::Left), Some(Dock::Layers));
         output = menu_click(&ctx, &mut shell, &output, "Afficher le journal");
         assert!(!shell.state.effective.console);
-        output = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
-        labels.clear();
-        for shape in &output.shapes {
-            collect_text(&shape.shape, &mut labels);
-        }
-        assert!(labels.iter().any(|s| s == "Hiérarchie"));
-        // Escape closes the popup; the gear must remain a genuine button.
-        let _ = menu_frame(
-            &ctx,
-            &mut shell,
-            vec![egui::Event::Key {
-                key: egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            }],
-        );
+        let _ = menu_click(&ctx, &mut shell, &output, "Afficher la hiérarchie");
+        assert_eq!(shell.panels.layout.selected(Zone::Left), Some(Dock::Hierarchy));
+        let _ = menu_frame(&ctx, &mut shell, vec![egui::Event::Key {
+            key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
-        let settings_pos = shell.layout.expect("editor layout").settings.center();
-        let _ = menu_click_at(&ctx, &mut shell, settings_pos, "Réglages");
+        let settings = shell.layout.unwrap().settings.center();
+        let _ = menu_click_at(&ctx, &mut shell, settings, "Réglages");
         assert_eq!(shell.state.page, Page::Settings);
     }
+
+    fn drag_tab(ctx: &egui::Context, shell: &mut Shell, start: Pos2, end: Pos2) -> egui::FullOutput {
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos, pressed, button: egui::PointerButton::Primary, modifiers: egui::Modifiers::NONE,
+        };
+        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(start), button(start, true)]);
+        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(start.lerp(end, 0.25))]);
+        let _ = menu_frame(ctx, shell, vec![egui::Event::PointerMoved(end)]);
+        let _ = menu_frame(ctx, shell, Vec::new());
+        let _ = menu_frame(ctx, shell, vec![button(end, false)]);
+        let _ = menu_frame(ctx, shell, Vec::new());
+        menu_frame(ctx, shell, Vec::new())
+    }
+
+    #[test]
+    fn actual_tabs_drag_group_detach_and_redock() {
+        use ui::dock_layout::{Dock, Place, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        let files = shell.panels.rects[Zone::LeftLower as usize].unwrap();
+        let right = shell.panels.rects[Zone::Right as usize].unwrap();
+        let start = header_menu_target(&output, files, "Fichiers");
+        let output = drag_tab(&ctx, &mut shell, start, right.center());
+        assert_eq!(shell.panels.layout.place(Dock::Files), Place::Docked(Zone::Right));
+        assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Files));
+        let right = shell.panels.rects[Zone::Right as usize].unwrap();
+        let start = header_menu_target(&output, right, "Fichiers");
+        let scene = shell.layout.unwrap().workspace.center();
+        let output = drag_tab(&ctx, &mut shell, start, scene);
+        assert_eq!(shell.panels.layout.place(Dock::Files), Place::Floating);
+        let _ = menu_click(&ctx, &mut shell, &output, "Ré-ancrer");
+        assert_eq!(shell.panels.layout.place(Dock::Files), Place::Docked(Zone::Right));
+        assert_layout(shell.layout.unwrap(), ctx.content_rect());
+    }
+
+    #[test]
+    fn collapsed_group_opens_temporarily_and_closes_outside() {
+        use ui::dock_layout::{Dock, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        shell.panels.layout.collapsed[Zone::Right as usize] = true;
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        let right = shell.panels.rects[Zone::Right as usize].unwrap();
+        let pos = header_menu_target(&output, right, "Propriétés");
+        let _ = menu_click_at(&ctx, &mut shell, pos, "Propriétés");
+        assert_eq!(shell.panels.peek, Some(Zone::Right));
+        assert!(shell.panels.layout.collapsed[Zone::Right as usize]);
+        assert_eq!(shell.panels.layout.selected(Zone::Right), Some(Dock::Properties));
+        let pos = shell.layout.unwrap().workspace.center();
+        let _ = menu_click_at(&ctx, &mut shell, pos, "Scène");
+        assert_eq!(shell.panels.peek, None);
+        assert!(shell.panels.layout.collapsed[Zone::Right as usize]);
+    }
+
+    #[test]
+    fn native_tool_falls_back_to_embedded_and_reanchors() {
+        use ui::dock_layout::{Dock, Place, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        shell.panels.layout.move_to(Dock::Engine, Place::Native);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        assert_eq!(shell.panels.layout.place(Dock::Engine), Place::Native);
+        let _ = menu_click(&ctx, &mut shell, &output, "Ré-ancrer");
+        assert_eq!(shell.panels.layout.place(Dock::Engine), Place::Docked(Zone::Right));
+        assert_eq!(shell.state.page, Page::Editor);
+        assert_layout(shell.layout.unwrap(), ctx.content_rect());
+    }
+
     fn has_vertical_divider(shape: &egui::epaint::Shape, x: f32) -> bool {
         match shape {
             egui::epaint::Shape::LineSegment { points, stroke } => {

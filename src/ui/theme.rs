@@ -254,29 +254,6 @@ pub(crate) fn well(ui: &egui::Ui) -> Frame {
         .inner_margin(Margin::same(9))
 }
 
-/// Static file category, not an enabled project command.
-pub(crate) fn category_tile(ui: &mut egui::Ui, title: &str) {
-    let fill = if ui.visuals().dark_mode {
-        Color32::from_rgb(44, 64, 81)
-    } else {
-        Color32::from_rgb(249, 251, 254)
-    };
-    Frame::new()
-        .fill(fill)
-        .corner_radius(5)
-        .inner_margin(Margin::symmetric(10, 5))
-        .shadow(egui::epaint::Shadow {
-            offset: [0, 2],
-            blur: 6,
-            spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, 45),
-        })
-        .show(ui, |ui| {
-            ui.label(RichText::new(title).strong())
-                .on_hover_text("Catégorie prévue, pas un dossier existant.");
-        });
-}
-
 pub fn card(ui: &egui::Ui, selected: bool) -> Frame {
     let dark = ui.visuals().dark_mode;
     let fill = match (dark, selected) {
@@ -323,12 +300,7 @@ fn flat_control(ui: &mut egui::Ui, size: Vec2, title: &str, selected: bool) -> e
     response
 }
 
-fn text_control(
-    ui: &mut egui::Ui,
-    title: &str,
-    selected: bool,
-    dropdown: bool,
-) -> egui::Response {
+fn text_control(ui: &mut egui::Ui, title: &str, selected: bool, dropdown: bool) -> egui::Response {
     let color = if selected {
         accent(ui)
     } else {
@@ -339,7 +311,12 @@ fn text_control(
         .layout_no_wrap(title.to_owned(), FontId::proportional(14.0), color);
     // Only dropdowns reserve room for the disclosure arrow.
     let extra = if dropdown { 30.0 } else { 16.0 };
-    let response = flat_control(ui, Vec2::new(galley.size().x + extra, 26.0), title, false);
+    let response = flat_control(
+        ui,
+        Vec2::new(galley.size().x + extra, 26.0),
+        title,
+        false,
+    );
     let r = response.rect;
     ui.painter().galley(
         egui::pos2(r.left() + 8.0, r.center().y - galley.size().y * 0.5),
@@ -834,9 +811,7 @@ mod tests {
                     assert!(shift.y <= 0.0);
                 }
                 assert_eq!(shift.x, 0.0);
-                assert!(
-                    (shift.y.abs() - MENU_TRAVEL_POINTS * (1.0 - progress)).abs() < 0.001
-                );
+                assert!((shift.y.abs() - MENU_TRAVEL_POINTS * (1.0 - progress)).abs() < 0.001);
             }
         }
     }

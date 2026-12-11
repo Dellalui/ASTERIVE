@@ -1,0 +1,337 @@
+//! One renderer for docked, embedded floating and native tool windows.
+use super::{Shell, diagrams, editor_panels, theme};
+use super::dock_layout::{Dock, Place, Plan, Zone};
+use eframe::egui::{self, Color32, CursorIcon, Id, Pos2, Rect, ScrollArea, Sense, Stroke, Vec2};
+
+impl Shell {
+    pub(super) fn open_tool(&mut self, dock: Dock, wide: bool) {
+        self.state.select_page(asterive::model::Page::Editor);
+        self.panels.open(dock, wide);
+    }
+
+    pub(super) fn open_tool_for_context(&mut self, dock: Dock) {
+        self.open_tool(dock, self.editor_wide);
+    }
+
+    pub(super) fn draw_editor(&mut self, ui: &mut egui::Ui, wide: bool) -> Rect {
+        let (area, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+        if let Some(zone) = self.panels.peek {
+            let clicked_outside = ui.input(|input| {
+                input.pointer.button_pressed(egui::PointerButton::Primary)
+                    && input.pointer.interact_pos().is_some_and(|pos| {
+                        !self.panels.rects[zone as usize].is_some_and(|rect| rect.contains(pos))
+                    })
+            });
+            if (clicked_outside && !egui::Popup::is_any_open(ui.ctx()))
+                || ui.input(|input| input.key_pressed(egui::Key::Escape))
+            {
+                self.panels.peek = None;
+            }
+        }
+        let plan = if wide {
+            if let Some(zone) = self.panels.peek {
+                let mut temporary = self.panels.layout.clone();
+                temporary.collapsed[zone as usize] = false;
+                temporary.plan(area)
+            } else {
+                self.panels.layout.plan(area)
+            }
+        } else {
+            Plan { zones: [None; 5], scene: area }
+        };
+        self.panels.rects = plan.zones;
+        let scene_rect = plan.scene.shrink(4.0);
+        let mut scene = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("permanent_scene")
+                .max_rect(scene_rect)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        scene.shrink_clip_rect(scene_rect);
+        diagrams::viewport(&mut scene, self.state.effective.grid);
+        if wide {
+            for zone in Zone::ALL {
+                if let Some(rect) = plan.zones[zone as usize] {
+                    self.dock_group(ui, zone, rect);
+                }
+            }
+            self.resize_docks(ui, area, &plan);
+            self.finish_dock_drag(ui, area, &plan);
+        } else {
+            self.panels.dragging = None;
+            self.panels.peek = None;
+        }
+        scene_rect
+    }
+
+    fn dock_group(&mut self, ui: &mut egui::Ui, zone: Zone, rect: Rect) {
+        let members: Vec<_> = self.panels.layout.group(zone).collect();
+        let Some(active) = self.panels.layout.selected(zone) else { return; };
+        let surface = match zone {
+            Zone::Left => theme::Surface::Elements,
+            Zone::LeftLower => theme::Surface::Files,
+            Zone::Right => theme::Surface::Properties,
+            Zone::Top => theme::Surface::Header,
+            Zone::Bottom => theme::Surface::Journal,
+        };
+        ui.painter_at(rect).add(theme::surface_gradient(rect, ui.visuals().dark_mode, surface));
+        let content = rect.shrink(7.0);
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(("dock_group", zone as usize))
+                .max_rect(content)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        child.shrink_clip_rect(content);
+        // Keep the tab bar independent of the scrolling body.
+        ScrollArea::horizontal()
+            .id_salt("dock_tabs")
+            .scroll_source(
+                egui::containers::scroll_area::ScrollSource::SCROLL_BAR
+                    | egui::containers::scroll_area::ScrollSource::MOUSE_WHEEL,
+            )
+            .auto_shrink([false, true])
+            .show(&mut child, |ui| {
+                ui.horizontal(|ui| {
+                    for dock in members {
+                        let tab = ui.add(
+                            egui::Button::new(dock.tab())
+                                .selected(active == dock)
+                                .frame_when_inactive(false)
+                                .sense(Sense::click_and_drag()),
+                        ).on_hover_text(dock.title());
+                        if tab.clicked() {
+                            if self.panels.layout.collapsed[zone as usize] {
+                                self.panels.layout.active[zone as usize] = dock;
+                                self.panels.peek = Some(zone);
+                                ui.ctx().request_repaint();
+                            } else {
+                                self.panels.layout.open(dock);
+                            }
+                        }
+                        if tab.drag_started_by(egui::PointerButton::Primary) {
+                            self.panels.dragging = Some(dock);
+                        }
+                        tab.context_menu(|ui| self.dock_options(ui, dock, Some(zone)));
+                    }
+                    ui.menu_button("...", |ui| self.dock_options(ui, active, Some(zone)))
+                        .response.on_hover_text("Ancrage, détachement, repli et fermeture");
+                });
+            });
+        if !self.panels.layout.collapsed[zone as usize] || self.panels.peek == Some(zone) {
+            if let Some(dock) = self.panels.layout.selected(zone) {
+                child.add_space(5.0);
+                self.dock_body(&mut child, dock);
+            }
+        }
+    }
+
+    fn dock_options(&mut self, ui: &mut egui::Ui, dock: Dock, zone: Option<Zone>) {
+        ui.strong(dock.title());
+        for target in Zone::ALL {
+            if ui.button(format!("Ancrer : {}", target.title())).clicked() {
+                self.panels.layout.move_to(dock, Place::Docked(target));
+                self.panels.compact = None;
+                self.panels.peek = None;
+                ui.close();
+            }
+        }
+        ui.add_space(4.0);
+        if ui.button("Fenêtre flottante").clicked() {
+            self.panels.layout.move_to(dock, Place::Floating);
+            self.panels.compact = Some(dock);
+            ui.close();
+        }
+        if ui.button("Fenêtre indépendante").clicked() {
+            self.panels.layout.move_to(dock, Place::Native);
+            self.panels.compact = Some(dock);
+            ui.close();
+        }
+        if let Some(zone) = zone {
+            let collapsed = &mut self.panels.layout.collapsed[zone as usize];
+            if ui.button(if *collapsed { "Épingler / développer" } else { "Replier le groupe" }).clicked() {
+                *collapsed = !*collapsed;
+                self.panels.peek = None;
+                ui.close();
+            }
+        }
+        if ui.button("Fermer le panneau").clicked() {
+            self.panels.layout.move_to(dock, Place::Hidden);
+            if self.panels.compact == Some(dock) { self.panels.compact = None; }
+            ui.close();
+        }
+    }
+
+    fn dock_body(&mut self, ui: &mut egui::Ui, dock: Dock) {
+        ScrollArea::vertical()
+            .id_salt(("dock_content", dock as usize))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                match dock {
+                    Dock::Hierarchy => editor_panels::elements(ui, [true, false]),
+                    Dock::Layers => editor_panels::elements(ui, [false, true]),
+                    Dock::Files => editor_panels::files(ui),
+                    Dock::Properties => editor_panels::properties(ui),
+                    Dock::Engine => Self::renderer_settings(ui),
+                    Dock::Console => self.console(ui),
+                    Dock::Debug => self.debug(ui),
+                    Dock::Performance => self.performance(ui),
+                    Dock::Stress => self.stress_controls(ui),
+                }
+            });
+    }
+
+    fn resize_docks(&mut self, ui: &egui::Ui, area: Rect, plan: &Plan) {
+        let left = plan.zones[Zone::Left as usize];
+        let lower = plan.zones[Zone::LeftLower as usize];
+        if let Some(rect) = left.or(lower) {
+            let x = rect.right();
+            self.resize_handle(ui, area, Zone::Left, "editor_elements",
+                Pos2::new(x, area.top()), Pos2::new(x, area.bottom()));
+        }
+        if let (Some(_), Some(rect)) = (left, lower) {
+            let y = rect.top();
+            self.resize_handle(ui, area, Zone::LeftLower, "editor_files",
+                Pos2::new(rect.left(), y), Pos2::new(rect.right(), y));
+        }
+        for (zone, id) in [(Zone::Right, "editor_properties"), (Zone::Top, "editor_top"), (Zone::Bottom, "editor_bottom")] {
+            if let Some(rect) = plan.zones[zone as usize] {
+                let (a, b) = match zone {
+                    Zone::Right => (rect.left_top(), rect.left_bottom()),
+                    Zone::Top => (rect.left_bottom(), rect.right_bottom()),
+                    Zone::Bottom => (rect.left_top(), rect.right_top()),
+                    _ => unreachable!(),
+                };
+                self.resize_handle(ui, area, zone, id, a, b);
+            }
+        }
+    }
+
+    fn resize_handle(&mut self, ui: &egui::Ui, area: Rect, zone: Zone, name: &str, a: Pos2, b: Pos2) {
+        let hit = Rect::from_two_pos(a, b).expand(4.0);
+        let response = ui.interact(hit, Id::new(name).with("__resize"), Sense::drag());
+        let vertical = matches!(zone, Zone::Left | Zone::Right);
+        if response.hovered() || response.dragged() {
+            ui.ctx().set_cursor_icon(if vertical { CursorIcon::ResizeHorizontal } else { CursorIcon::ResizeVertical });
+            ui.painter().line_segment([a, b], Stroke::new(1.0_f32, theme::ACCENT));
+        }
+        if response.dragged() {
+            if let Some(pos) = response.interact_pointer_pos() {
+                let size = match zone {
+                    Zone::Left => pos.x - area.left(),
+                    Zone::Right => area.right() - pos.x,
+                    Zone::LeftLower | Zone::Bottom => area.bottom() - pos.y,
+                    Zone::Top => pos.y - area.top(),
+                };
+                self.panels.layout.sizes[zone as usize] = size.clamp(40.0, 1200.0);
+                self.panels.layout.collapsed[zone as usize] = false;
+                self.panels.peek = None;
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+
+    fn finish_dock_drag(&mut self, ui: &egui::Ui, area: Rect, plan: &Plan) {
+        let Some(dock) = self.panels.dragging else { return; };
+        let (pos, released, down, escape) = ui.input(|input| (
+            input.pointer.interact_pos(),
+            input.pointer.button_released(egui::PointerButton::Primary),
+            input.pointer.primary_down(),
+            input.key_pressed(egui::Key::Escape),
+        ));
+        if escape {
+            self.panels.dragging = None;
+            return;
+        }
+        if let Some(pos) = pos {
+            let target = plan.target(area, pos);
+            if let Place::Docked(zone) = target {
+                let rect = plan.preview(area, zone).intersect(area);
+                ui.painter().rect_filled(rect, 5.0, Color32::from_rgba_unmultiplied(44, 166, 220, 48));
+                ui.painter().rect_stroke(rect, 5.0, Stroke::new(1.5_f32, theme::ACCENT), egui::StrokeKind::Inside);
+            } else if area.contains(pos) {
+                let r = Rect::from_center_size(pos, Vec2::new(140.0, 34.0)).intersect(area);
+                ui.painter().rect_filled(r, 5.0, Color32::from_rgba_unmultiplied(26, 64, 87, 220));
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "Détacher", egui::FontId::proportional(13.0), Color32::WHITE);
+            }
+            if released {
+                self.panels.layout.move_to(dock, target);
+                self.panels.dragging = None;
+                self.panels.peek = None;
+                ui.ctx().request_repaint();
+            }
+        }
+        if !down {
+            self.panels.dragging = None;
+        }
+    }
+
+    pub(super) fn draw_floating_tools(&mut self, ctx: &egui::Context, wide: bool) {
+        let tools: Vec<_> = if wide {
+            Dock::ALL.into_iter().filter(|dock| matches!(self.panels.layout.place(*dock), Place::Floating | Place::Native)).collect()
+        } else {
+            self.panels.compact.into_iter().collect()
+        };
+        for dock in tools {
+            let native = self.panels.layout.place(dock) == Place::Native;
+            // Smoke/headless use embedded windows and never spawn OS windows.
+            if native && self.layout_path.is_some() && !ctx.embed_viewports() {
+                ctx.show_viewport_immediate(
+                    egui::ViewportId::from_hash_of(("asterive_tool", dock as usize)),
+                    egui::ViewportBuilder::default()
+                        .with_title(format!("ASTERIVE | {}", dock.title()))
+                        .with_inner_size([520.0, 420.0])
+                        .with_min_inner_size([260.0, 180.0]),
+                    |ctx, class| {
+                        if class == egui::ViewportClass::Embedded {
+                            self.embedded_tool(ctx, dock, wide);
+                        } else if ctx.input(|i| i.viewport().close_requested()) {
+                            self.panels.layout.move_to(dock, Place::Hidden);
+                            self.panels.compact = None;
+                        } else {
+                            egui::CentralPanel::default().frame(theme::panel(ctx)).show(ctx, |ui| {
+                                self.floating_toolbar(ui, dock);
+                                self.dock_body(ui, dock);
+                            });
+                        }
+                    },
+                );
+            } else {
+                self.embedded_tool(ctx, dock, wide);
+            }
+        }
+    }
+
+    fn floating_toolbar(&mut self, ui: &mut egui::Ui, dock: Dock) {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Ré-ancrer").clicked() {
+                let home = self.panels.layout.home[dock as usize];
+                self.panels.layout.move_to(dock, Place::Docked(home));
+                self.panels.compact = None;
+            }
+            ui.menu_button("Options", |ui| self.dock_options(ui, dock, None));
+        });
+        ui.add_space(5.0);
+    }
+
+    fn embedded_tool(&mut self, ctx: &egui::Context, dock: Dock, wide: bool) {
+        let mut open = true;
+        egui::Window::new(dock.title())
+            .id(Id::new(("asterive_floating", dock as usize)))
+            .open(&mut open)
+            .default_size([420.0, 300.0])
+            .resizable(true)
+            .constrain(true)
+            .show(ctx, |ui| {
+                self.floating_toolbar(ui, dock);
+                self.dock_body(ui, dock);
+            });
+        if !open {
+            if wide {
+                self.panels.layout.move_to(dock, Place::Hidden);
+            }
+            self.panels.compact = None;
+        }
+    }
+}

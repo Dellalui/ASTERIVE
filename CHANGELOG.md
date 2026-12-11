@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## Non publié — atelier permanent et panneaux ancrables
+
+- Explorateur à gauche ; hiérarchie/calques, propriétés/moteur et console/debug/performances/stress groupés autour de la scène.
+- Cinq zones, glissement des onglets, aperçu, redimensionnement, repli/épinglage, fermeture, flottant et viewport natif indépendant.
+- Disposition versionnée et restauration automatique, mode compact indépendant, préférence console compatible.
+- Stress de disposition intégré aux cinq charges, tests d'interaction et quatre captures supplémentaires ; fonctions 3D/projet encore EN DEV.
+
 ## Non publié — navigation compacte et plus rapide
 
 - Déploiement des menus sur 60 ms au lieu de 160, glissement de trois points et marges réduites.

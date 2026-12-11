@@ -1,4 +1,6 @@
 mod diagrams;
+pub(crate) mod dock_layout;
+mod dock_view;
 pub(crate) mod editor_panels;
 pub(crate) mod theme;
 mod window_chrome;
@@ -9,6 +11,7 @@ use asterive::{
     settings::Preferences,
 };
 use eframe::egui::{self, Color32, RichText, ScrollArea};
+use dock_layout::{Dock, DockLayout, EditorPanels, Place};
 use std::{path::PathBuf, time::Instant};
 
 const RED: Color32 = Color32::from_rgb(255, 112, 122);
@@ -74,7 +77,11 @@ pub struct Shell {
     pub smoke: Option<super::Smoke>,
     appearance: Option<Preferences>,
     logo: Option<egui::TextureHandle>,
-    pub(crate) panels: editor_panels::EditorPanels,
+    pub(crate) panels: EditorPanels,
+    layout_path: Option<PathBuf>,
+    saved_layout: DockLayout,
+    layout_needs_save: bool,
+    editor_wide: bool,
     pub(crate) custom_chrome: bool,
     pub(crate) layout: Option<LayoutMetrics>,
     pub status: String,
@@ -95,6 +102,33 @@ impl Shell {
                 "Réinitialiser les réglages, appliquer puis enregistrer.",
             );
         }
+        let layout_path = (!smoke).then(|| path.with_extension("layout"));
+        let mut layout = DockLayout::default();
+        let mut layout_needs_save = false;
+        if let Some(path) = &layout_path {
+            layout_needs_save = !path.exists();
+            match DockLayout::load(path) {
+                Ok(loaded) => {
+                    layout = loaded;
+                    if path.exists() {
+                        state.effective.console = layout.place(Dock::Console) != Place::Hidden;
+                        state.draft.console = state.effective.console;
+                    }
+                }
+                Err(error) => {
+                    layout_needs_save = true;
+                    state.error(
+                        "Disposition invalide",
+                        error,
+                        "La disposition par défaut a été restaurée.",
+                    );
+                }
+            }
+        }
+        if !state.effective.console {
+            layout.move_to(Dock::Console, Place::Hidden);
+        }
+        let saved_layout = layout.clone();
         Self {
             state,
             path,
@@ -105,7 +139,11 @@ impl Shell {
             smoke: smoke.then(super::Smoke::new),
             appearance: None,
             logo: None,
-            panels: editor_panels::EditorPanels::default(),
+            panels: EditorPanels { layout, ..Default::default() },
+            layout_path,
+            saved_layout,
+            layout_needs_save,
+            editor_wide: true,
             custom_chrome: true,
             layout: None,
             status: "Interface native · scène 3D en développement".into(),
@@ -128,7 +166,15 @@ impl Shell {
         }
         let viewport = ctx.content_rect();
         let width = viewport.width();
-        let editor_wide = editor_panels::EditorPanels::wide(width, viewport.height());
+        let editor_wide = EditorPanels::wide(width, viewport.height());
+        self.editor_wide = editor_wide;
+        // The two historical page values remain valid for existing links,
+        // but now route to tools without replacing the scene.
+        match self.state.page {
+            Page::Debug => self.open_tool(Dock::Debug, editor_wide),
+            Page::Performance => self.open_tool(Dock::Performance, editor_wide),
+            _ => {}
+        }
         let (header, tools) = self.header(ctx, width, editor_wide);
 
         egui::TopBottomPanel::bottom("status")
@@ -162,18 +208,6 @@ impl Shell {
         // the example catalogue alongside an unrelated page.
         let page = self.state.page;
         let catalog_sidebar = page == Page::Examples && width >= 1000.0;
-        if page == Page::Editor && self.state.effective.console {
-            egui::TopBottomPanel::bottom("editor_journal")
-                .show_separator_line(false)
-                .frame(
-                    theme::surface(ctx, theme::Surface::Journal)
-                        .inner_margin(egui::Margin::symmetric(10, 5)),
-                )
-                .show(ctx, |ui| self.editor_journal(ui));
-        }
-        if page == Page::Editor && editor_wide {
-            self.panels.docked(ctx);
-        }
         if catalog_sidebar {
             egui::SidePanel::left("examples_catalog")
                 .show_separator_line(false)
@@ -192,7 +226,7 @@ impl Shell {
         let workspace_frame = if page == Page::Editor {
             theme::panel(ctx)
                 .fill(diagrams::VIEW)
-                .inner_margin(egui::Margin::same(4))
+                .inner_margin(egui::Margin::same(0))
         } else {
             theme::panel(ctx)
         };
@@ -201,15 +235,14 @@ impl Shell {
             .show(ctx, |ui| {
                 let visible = ui.max_rect().intersect(ui.clip_rect());
                 match page {
-                    Page::Editor => self.editor(ui),
+                    Page::Editor => return self.draw_editor(ui, editor_wide),
                     _ => {
                         ScrollArea::vertical()
                             .id_salt(("workspace", page.title()))
                             .show(ui, |ui| match page {
                                 Page::Examples => self.examples(ui),
                                 Page::Learn => self.learn(ui),
-                                Page::Debug => self.debug(ui),
-                                Page::Performance => self.performance(ui),
+                                Page::Debug | Page::Performance => unreachable!("tools route to editor"),
                                 Page::Settings => self.settings_page(ui),
                                 Page::Editor => unreachable!(),
                             });
@@ -224,11 +257,37 @@ impl Shell {
             settings: tools.settings,
             filter: tools.filter,
         });
-        if page == Page::Editor && !editor_wide {
-            self.panels.floating(ctx);
+        if page == Page::Editor {
+            self.draw_floating_tools(ctx, editor_wide);
+        } else {
+            self.panels.dragging = None;
+            self.panels.peek = None;
+            self.panels.rects = [None; 5];
         }
+        self.persist_layout(ctx);
         if self.custom_chrome {
             window_chrome::resize_edges(ctx);
+        }
+    }
+
+    fn persist_layout(&mut self, ctx: &egui::Context) {
+        if (!self.layout_needs_save && self.panels.layout == self.saved_layout)
+            || ctx.input(|i| i.pointer.any_down())
+        {
+            return;
+        }
+        let was_visible = self.saved_layout.place(Dock::Console) != Place::Hidden;
+        let visible = self.panels.layout.place(Dock::Console) != Place::Hidden;
+        if was_visible != visible {
+            self.state.effective.console = visible;
+            self.state.draft.console = visible;
+        }
+        self.saved_layout = self.panels.layout.clone();
+        self.layout_needs_save = false;
+        if let Some(path) = &self.layout_path {
+            if let Err(error) = self.saved_layout.save(path) {
+                self.state.error("Disposition non enregistrée", error, "Vérifier les droits d'écriture du dossier de lancement.");
+            }
         }
     }
 
@@ -297,16 +356,19 @@ impl Shell {
                     egui::Popup::close_all(ui.ctx());
                     self.state.select_page(Page::Editor);
                 }
+            } else if group == Workspace::Diagnostic {
+                let _ = theme::navigation_menu(ui, group.title(), false, |ui| {
+                    for dock in [Dock::Console, Dock::Debug, Dock::Performance, Dock::Stress] {
+                        if ui.button(dock.title()).clicked() {
+                            self.open_tool_for_context(dock);
+                            ui.close();
+                        }
+                    }
+                });
             } else {
                 let _ = theme::navigation_menu(ui, group.title(), selected, |ui| {
                     for &page in group.pages() {
-                        let label = match page {
-                            Page::Learn => "Guide",
-                            Page::Examples => "Exemples",
-                            Page::Debug => "Console et debug",
-                            Page::Performance => "Performances",
-                            _ => page.title(),
-                        };
+                        let label = if page == Page::Learn { "Guide" } else { page.title() };
                         if ui.selectable_label(self.state.page == page, label).clicked() {
                             self.state.select_page(page);
                             ui.close();
@@ -358,11 +420,6 @@ impl Shell {
                 theme::filter_menu(ui, |ui| {
                     theme::menu_section(ui, "Panneaux visibles");
                     self.panels.toolbar(ui, wide);
-                    let mut journal = self.state.effective.console;
-                    if ui.checkbox(&mut journal, "Afficher le journal").changed() {
-                        self.state.effective.console = journal;
-                        self.state.draft.console = journal;
-                    }
                 })
                 .rect,
             )
@@ -379,7 +436,7 @@ impl Shell {
         ui.spacing_mut().item_spacing.x = 3.0;
         match self.state.page.workspace() {
             Some(Workspace::Learn) => self.related_pages(ui, Workspace::Learn),
-            Some(Workspace::Diagnostic) => self.related_pages(ui, Workspace::Diagnostic),
+            Some(Workspace::Diagnostic) => {}
             Some(Workspace::Editor) => {
                 ui.label(RichText::new("Atelier").weak());
                 ui.add_space(6.0);
@@ -399,6 +456,10 @@ impl Shell {
                 });
                 theme::dropdown(ui, "Scène", |ui| {
                     theme::menu_section(ui, "Outils de scène");
+                    if ui.button("Paramètres du moteur").clicked() {
+                        self.open_tool_for_context(Dock::Engine);
+                        ui.close();
+                    }
                     dev_row(ui, "Exécuter", "Aucune scène 3D exécutable");
                     dev_row(ui, "Caméra libre", "Contrôleur 3D non implémenté");
                     dev_row(ui, "Transformations", "Pas encore de scène");
@@ -421,58 +482,11 @@ impl Shell {
                 });
             }
             Page::Examples | Page::Learn => {}
-            Page::Debug => {
-                theme::dropdown(ui, "Outils de diagnostic", |ui| {
-                    theme::menu_section(ui, "Actions");
-                    self.diagnostic_actions(ui);
-                });
-            }
-            Page::Performance => {
-                theme::dropdown(
-                    ui,
-                    &format!("Charge : {}", model::STRESS_NAMES[self.stress_index]),
-                    |ui| {
-                        for (i, name) in model::STRESS_NAMES.iter().enumerate() {
-                            if ui
-                                .selectable_value(&mut self.stress_index, i, *name)
-                                .clicked()
-                            {
-                                ui.close();
-                            }
-                        }
-                    },
-                );
-            }
+            Page::Debug | Page::Performance => {}
             Page::Settings => {
-                ui.small("Application et moteur graphique");
+                ui.small("Préférences générales");
             }
         }
-    }
-
-    fn editor_journal(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.strong("Journal de l'éditeur");
-            ui.add_space(8.0);
-            let latest = self
-                .state
-                .diagnostics
-                .iter()
-                .rev()
-                .find(|item| !item.example);
-            if let Some(item) = latest {
-                let color = match item.severity {
-                    Severity::Info => CYAN,
-                    Severity::Warning => AMBER,
-                    Severity::Error => RED,
-                };
-                ui.colored_label(color, format!("[{}] {}", item.severity.label(), item.title));
-            } else {
-                ui.small("Aucun événement réel");
-            }
-            if ui.button("Ouvrir le diagnostic").clicked() {
-                self.state.select_page(Page::Debug);
-            }
-        });
     }
 
     fn catalogue(&mut self, ui: &mut egui::Ui) {
@@ -507,17 +521,11 @@ impl Shell {
 
     fn settings_page(&mut self, ui: &mut egui::Ui) {
         ui.heading("Réglages de l'application");
-        ui.label("Un seul endroit pour les préférences générales et les paramètres du moteur.");
-        ui.separator();
-        if ui.available_width() >= 850.0 {
-            ui.columns(2, |columns| {
-                self.application_settings(&mut columns[0]);
-                Self::renderer_settings(&mut columns[1]);
-            });
-        } else {
-            self.application_settings(ui);
-            ui.separator();
-            Self::renderer_settings(ui);
+        ui.label("Préférences générales. Les réglages graphiques possèdent leur propre panneau ancrable.");
+        self.application_settings(ui);
+        ui.add_space(10.0);
+        if ui.button("Ouvrir les paramètres du moteur").clicked() {
+            self.open_tool_for_context(Dock::Engine);
         }
     }
 
@@ -533,10 +541,6 @@ impl Shell {
         ui.heading("Moteur graphique");
         ui.label("Les paramètres du renderer sont encore indisponibles.");
         engine_settings(ui);
-    }
-
-    fn editor(&mut self, ui: &mut egui::Ui) {
-        diagrams::viewport(ui, self.state.effective.grid);
     }
 
     fn examples(&mut self, ui: &mut egui::Ui) {
@@ -572,9 +576,9 @@ impl Shell {
             }
             diagrams::show(ui, example, self.state.demo_angle, self.state.demo_strength);
         } else if example == Example::Stress
-            && ui.button("Ouvrir le stress dans Performances").clicked()
+            && ui.button("Ouvrir le panneau de stress").clicked()
         {
-            self.state.select_page(Page::Performance);
+            self.open_tool_for_context(Dock::Stress);
         }
         if self.state.effective.help {
             ui.small("Les fiches de l'espace Apprendre expliquent ces principes.");
@@ -626,7 +630,7 @@ impl Shell {
                     );
                     ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
                     ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
-                    ui.checkbox(&mut self.state.draft.console, "Journal dans l'éditeur");
+                    ui.checkbox(&mut self.state.draft.console, "Console dans l'éditeur");
                     ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
                     if self.state.draft != self.state.effective {
                         ui.colored_label(AMBER, "Modifications non appliquées");
@@ -634,7 +638,16 @@ impl Shell {
                     ui.horizontal_wrapped(|ui| {
                         if ui.add(theme::primary("Appliquer")).clicked() {
                             match self.state.apply() {
-                                Ok(()) => self.status = "Préférences appliquées".into(),
+                                Ok(()) => {
+                                    self.status = "Préférences appliquées".into();
+                                    if self.state.effective.console {
+                                        if self.panels.layout.place(Dock::Console) == Place::Hidden {
+                                            self.panels.layout.open(Dock::Console);
+                                        }
+                                    } else {
+                                        self.panels.layout.move_to(Dock::Console, Place::Hidden);
+                                    }
+                                }
                                 Err(error) => self.state.error(
                                     "Réglages invalides",
                                     error.into(),
@@ -702,9 +715,7 @@ impl Shell {
         ui.heading("Diagnostic");
         ui.label("Distinguer ce qui est détecté, ce qui est expliqué et ce qui n'est pas encore implémenté.");
         ui.label(format!("Erreurs réelles : {}", self.state.real_errors()));
-        ui.separator();
-        self.console(ui);
-        ui.separator();
+        ui.add_space(5.0);
         dev_panel(
             ui,
             "Debug 3D",
@@ -725,13 +736,13 @@ impl Shell {
 
     fn performance(&mut self, ui: &mut egui::Ui) {
         ui.heading("Performances");
-        ui.label("Les mesures doivent être réelles, reproductibles et associées à leur périmètre.");
-        ui.label(format!("Adaptateur de l'interface : {}", self.adapter));
-        ui.small("Adaptateur détecté par wgpu pour la fenêtre, pas un benchmark du moteur.");
-        ui.separator();
-        self.stress_controls(ui);
-        ui.separator();
         ui.heading("Mesures moteur");
+        ui.label(format!("Adaptateur de l'interface : {}", self.adapter));
+        ui.small("Adaptateur détecté par wgpu, pas un benchmark du moteur.");
+        if ui.button("Ouvrir les tests de stress").clicked() {
+            self.open_tool_for_context(Dock::Stress);
+        }
+        ui.add_space(5.0);
         for metric in [
             "FPS du moteur",
             "Temps d'image / p95 / p99",
@@ -753,20 +764,40 @@ impl Shell {
 
     fn stress_controls(&mut self, ui: &mut egui::Ui) {
         ui.heading("Stress de l'interface");
-        ui.small("Test CPU isolé des transitions d'état, sans rendu 3D ni modification de tes préférences.");
+        ui.small("Test CPU isolé : état et disposition, sans rendu 3D ni modification des préférences.");
+        egui::ComboBox::from_id_salt("dock_stress_load")
+            .selected_text(model::STRESS_NAMES[self.stress_index])
+            .show_ui(ui, |ui| {
+                for (i, title) in model::STRESS_NAMES.iter().enumerate() {
+                    ui.selectable_value(&mut self.stress_index, i, *title);
+                }
+            });
         ui.label(format!(
-            "{} transitions",
+            "{} transitions d'état + autant de transitions de disposition",
             model::STRESS_LOADS[self.stress_index]
         ));
         if ui.button("Exécuter le stress interface").clicked() {
             let start = Instant::now();
-            let count = model::stress(model::STRESS_LOADS[self.stress_index]);
-            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
-            self.stress_result = Some((count, elapsed));
-            self.state.info(
-                "Stress interface terminé",
-                &format!("{count} transitions validées en {elapsed:.3} ms (CPU état uniquement)."),
-            );
+            let load = model::STRESS_LOADS[self.stress_index];
+            let count = model::stress(load);
+            match dock_layout::exercise_layout(load) {
+                Ok(dock_count) => {
+                    let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+                    self.stress_result = Some((count + dock_count, elapsed));
+                    self.state.info(
+                        "Stress interface terminé",
+                        &format!("{count} transitions d'état + {dock_count} de disposition en {elapsed:.3} ms (CPU, aucun rendu)."),
+                    );
+                }
+                Err(error) => {
+                    self.stress_result = None;
+                    self.state.error(
+                        "Stress disposition échoué",
+                        error,
+                        "Vérifier le gestionnaire d'ancrage.",
+                    );
+                }
+            }
         }
         if ui.button("Comprendre le stress").clicked() {
             self.state.select_example(Example::Stress);
@@ -778,6 +809,7 @@ impl Shell {
     }
 
     fn console(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| self.diagnostic_actions(ui));
         ui.horizontal_wrapped(|ui| {
             ui.heading("Console");
             ui.separator();
