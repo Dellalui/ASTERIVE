@@ -13,7 +13,12 @@ pub enum Page {
 
 impl Page {
     pub const ALL: [Self; 6] = [
-        Self::Editor, Self::Examples, Self::Learn, Self::Debug, Self::Performance, Self::Settings,
+        Self::Editor,
+        Self::Examples,
+        Self::Learn,
+        Self::Debug,
+        Self::Performance,
+        Self::Settings,
     ];
 
     pub fn title(self) -> &'static str {
@@ -56,7 +61,13 @@ pub struct Diagnostic {
 
 pub const LOG_LIMIT: usize = 64;
 pub const STRESS_LOADS: [usize; 5] = [10, 100, 1_000, 10_000, 50_000];
-pub const STRESS_NAMES: [&str; 5] = ["Normale", "Représentative", "Élevée", "Extrême", "Saturation"];
+pub const STRESS_NAMES: [&str; 5] = [
+    "Normale",
+    "Représentative",
+    "Élevée",
+    "Extrême",
+    "Saturation",
+];
 
 pub struct State {
     pub page: Page,
@@ -81,7 +92,10 @@ impl State {
             demo_angle: 35.0,
             demo_strength: 0.5,
         };
-        state.info("Interface initialisée", "Le moteur de scène 3D est encore en développement.");
+        state.info(
+            "Interface initialisée",
+            "Le moteur de scène 3D est encore en développement.",
+        );
         state
     }
 
@@ -156,7 +170,10 @@ impl State {
     }
 
     pub fn real_errors(&self) -> usize {
-        self.diagnostics.iter().filter(|d| !d.example && d.severity == Severity::Error).count()
+        self.diagnostics
+            .iter()
+            .filter(|d| !d.example && d.severity == Severity::Error)
+            .count()
     }
 }
 

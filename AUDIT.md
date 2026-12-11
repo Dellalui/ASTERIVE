@@ -33,3 +33,9 @@ Périmètre demandé : interfaces vierges, quelques exemples, indicateurs rouges
 Fonctionnel au niveau du code : navigation, filtres et explications du journal, préférences d'interface versionnées, plein écran, export texte, cinq charges de stress de l'état. Non implémenté : scène 3D, projets, caméra 3D, moteur graphique et tous ses réglages et mesures. Aucun import de code/ressource Brume. Aucun asset externe.
 
 Tests ajoutés : 9 tests de noyau (3 préférences, 2 catalogue, 4 état) et 1 test de rendu headless parcourant six pages et sept exemples aux deux tailles. Smoke natif : huit captures wgpu et présence de pixels rouges ; mesure de performance non revendiquée. CI Windows/Linux, formatage/lint et captures préparés. Le poste d'exécution de l'intervention n'a ni Cargo ni accès réseau aux distributions Rust : pas de compilation locale ni de mesures matérielles. Cargo.lock non inventé, à générer par Cargo et versionner après résolution vérifiée. Validation réelle de l'interface et compatibilité Android restent ouvertes.
+
+## 11 décembre 2026 — correctif de compatibilité Rust
+
+Compilation release utilisateur réussie, avec 8 avertissements float_literal_f32_fallback. Les 8 épaisseurs de Stroke::new (7 dans diagrams.rs, 1 dans ui/mod.rs) sont explicitement typées f32. Le groupe de lints future_incompatible est désormais refusé dans le binaire et le noyau ; aucune suppression d'avertissement. Les 48 blocs de formatage fournis par rustfmt dans la CI précédente ont été appliqués après vérification exacte du contexte source. Aucun changement fonctionnel ou de dépendance.
+
+CI du commit a105cde : documentation, builds Windows/Linux, tests noyau et UI, lint et smoke graphique logiciel (8 captures) réussis. Échec isolé du contrôle de formatage ; il n'est pas désactivé. Les mêmes tests sont conservés pour le correctif. Aucune compilation locale ni mesure de performances ; validation du nouveau commit par CI nécessaire.

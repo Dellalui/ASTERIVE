@@ -1,10 +1,16 @@
 #![forbid(unsafe_code)]
+#![deny(future_incompatible)]
 
 mod ui;
 
 use asterive::{catalog::Example, model::Page};
 use eframe::egui::{self, ColorImage};
-use std::{io::{BufWriter, Write}, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    io::{BufWriter, Write},
+    path::PathBuf,
+    sync::Arc,
+    time::Instant,
+};
 use ui::Shell;
 
 fn main() -> eframe::Result {
@@ -20,13 +26,25 @@ fn main() -> eframe::Result {
         persist_window: false,
         ..Default::default()
     };
-    eframe::run_native("Asterive", options, Box::new(move |cc| {
-        let adapter = cc.wgpu_render_state.as_ref().map(|state| {
-            let info = state.adapter.get_info();
-            format!("{} · {:?}", info.name, info.backend)
-        }).unwrap_or_else(|| "Non détecté".into());
-        Ok(Box::new(Shell::new(PathBuf::from("asterive-settings.ui"), adapter, smoke)))
-    }))
+    eframe::run_native(
+        "Asterive",
+        options,
+        Box::new(move |cc| {
+            let adapter = cc
+                .wgpu_render_state
+                .as_ref()
+                .map(|state| {
+                    let info = state.adapter.get_info();
+                    format!("{} · {:?}", info.name, info.backend)
+                })
+                .unwrap_or_else(|| "Non détecté".into());
+            Ok(Box::new(Shell::new(
+                PathBuf::from("asterive-settings.ui"),
+                adapter,
+                smoke,
+            )))
+        }),
+    )
 }
 
 impl eframe::App for Shell {
@@ -65,7 +83,12 @@ pub struct Smoke {
 
 impl Smoke {
     pub fn new() -> Self {
-        Self { stage: 0, frames: 0, requested: false, start: Instant::now() }
+        Self {
+            stage: 0,
+            frames: 0,
+            requested: false,
+            start: Instant::now(),
+        }
     }
 
     fn before(&mut self, shell: &mut Shell, ctx: &egui::Context) {
@@ -76,7 +99,9 @@ impl Smoke {
                 _ => None,
             })
         });
-        if self.requested && let Some(image) = screenshot {
+        if self.requested
+            && let Some(image) = screenshot
+        {
             let (_, _, name) = CAPTURES[self.stage];
             check_capture(&image, name);
             self.stage += 1;
@@ -111,15 +136,30 @@ impl Smoke {
 }
 
 fn check_capture(image: &ColorImage, name: &str) {
-    assert!(image.size[0] >= 800 && image.size[1] >= 500, "Invalid native window size");
-    let red = image.pixels.iter().filter(|p| p.r() > 120 && p.r() > p.g().saturating_add(35) && p.r() > p.b().saturating_add(25)).count();
-    assert!(red >= 40, "Red EN DEV markers absent in {name}: {red} pixels");
+    assert!(
+        image.size[0] >= 800 && image.size[1] >= 500,
+        "Invalid native window size"
+    );
+    let red = image
+        .pixels
+        .iter()
+        .filter(|p| {
+            p.r() > 120 && p.r() > p.g().saturating_add(35) && p.r() > p.b().saturating_add(25)
+        })
+        .count();
+    assert!(
+        red >= 40,
+        "Red EN DEV markers absent in {name}: {red} pixels"
+    );
     std::fs::create_dir_all("test-output/ui-smoke").expect("create output directory");
-    let file = std::fs::File::create(format!("test-output/ui-smoke/{name}.ppm")).expect("create screenshot");
+    let file = std::fs::File::create(format!("test-output/ui-smoke/{name}.ppm"))
+        .expect("create screenshot");
     let mut writer = BufWriter::new(file);
     writeln!(writer, "P6\n{} {}\n255", image.size[0], image.size[1]).expect("PPM header");
     for pixel in &image.pixels {
-        writer.write_all(&[pixel.r(), pixel.g(), pixel.b()]).expect("PPM pixel");
+        writer
+            .write_all(&[pixel.r(), pixel.g(), pixel.b()])
+            .expect("PPM pixel");
     }
     writer.flush().expect("flush screenshot");
     println!("ASTERIVE_UI_CAPTURE {name} red_pixels={red}");
@@ -137,18 +177,24 @@ mod tests {
         for size in [[1440.0, 900.0], [800.0, 640.0]] {
             for page in Page::ALL {
                 shell.state.select_page(page);
-                let output = ctx.run(RawInput {
-                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
-                    ..Default::default()
-                }, |ctx| shell.draw(ctx));
+                let output = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                        ..Default::default()
+                    },
+                    |ctx| shell.draw(ctx),
+                );
                 assert!(!output.shapes.is_empty(), "{page:?} {size:?}");
             }
             for example in Example::ALL {
                 shell.state.select_example(example);
-                let output = ctx.run(RawInput {
-                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
-                    ..Default::default()
-                }, |ctx| shell.draw(ctx));
+                let output = ctx.run(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::from(size))),
+                        ..Default::default()
+                    },
+                    |ctx| shell.draw(ctx),
+                );
                 assert!(!output.shapes.is_empty(), "{example:?}");
             }
         }

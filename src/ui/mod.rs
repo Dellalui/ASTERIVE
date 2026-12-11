@@ -26,14 +26,15 @@ pub fn dev(ui: &mut egui::Ui) {
 fn dev_row(ui: &mut egui::Ui, title: &str, reason: &str) {
     ui.horizontal_wrapped(|ui| {
         dev(ui);
-        ui.add_enabled(false, egui::Label::new(title)).on_disabled_hover_text(reason);
+        ui.add_enabled(false, egui::Label::new(title))
+            .on_disabled_hover_text(reason);
     });
 }
 
 fn dev_panel(ui: &mut egui::Ui, title: &str, reason: &str) {
     egui::Frame::new()
         .fill(Color32::from_rgb(48, 23, 31))
-        .stroke(egui::Stroke::new(1.0, Color32::from_rgb(112, 46, 58)))
+        .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(112, 46, 58)))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(10))
         .show(ui, |ui| {
@@ -59,10 +60,18 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(path: PathBuf, adapter: String, smoke: bool) -> Self {
-        let loaded = if smoke { Ok(Preferences::default()) } else { Preferences::load(&path) };
+        let loaded = if smoke {
+            Ok(Preferences::default())
+        } else {
+            Preferences::load(&path)
+        };
         let mut state = State::new(loaded.as_ref().copied().unwrap_or_default());
         if let Err(error) = loaded {
-            state.error("Préférences invalides", error, "Réinitialiser les réglages, appliquer puis enregistrer.");
+            state.error(
+                "Préférences invalides",
+                error,
+                "Réinitialiser les réglages, appliquer puis enregistrer.",
+            );
         }
         Self {
             state,
@@ -83,7 +92,11 @@ impl Shell {
             return;
         }
         self.appearance = Some(preferences);
-        let mut visuals = if preferences.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+        let mut visuals = if preferences.dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
         if preferences.dark {
             visuals.panel_fill = Color32::from_rgb(16, 25, 35);
             visuals.window_fill = Color32::from_rgb(21, 33, 45);
@@ -109,7 +122,10 @@ impl Shell {
                 });
                 ui.separator();
                 for page in Page::ALL {
-                    if ui.selectable_label(self.state.page == page, page.title()).clicked() {
+                    if ui
+                        .selectable_label(self.state.page == page, page.title())
+                        .clicked()
+                    {
                         self.state.select_page(page);
                     }
                 }
@@ -148,7 +164,9 @@ impl Shell {
                 .min_width(170.0)
                 .max_width(255.0)
                 .show(ctx, |ui| {
-                    ScrollArea::vertical().id_salt("left_scroll").show(ui, |ui| self.sidebar(ui));
+                    ScrollArea::vertical()
+                        .id_salt("left_scroll")
+                        .show(ui, |ui| self.sidebar(ui));
                 });
             egui::SidePanel::right("parameters")
                 .resizable(true)
@@ -211,7 +229,13 @@ impl Shell {
         ui.separator();
         ui.heading("Exemples");
         for example in Example::ALL {
-            if ui.selectable_label(self.state.example == example && self.state.page == Page::Examples, example.title()).clicked() {
+            if ui
+                .selectable_label(
+                    self.state.example == example && self.state.page == Page::Examples,
+                    example.title(),
+                )
+                .clicked()
+            {
                 self.state.select_example(example);
             }
             ui.small(example.summary());
@@ -227,7 +251,9 @@ impl Shell {
         ui.separator();
         if self.state.effective.help {
             ui.label(RichText::new("Découvrir Asterive").color(CYAN).strong());
-            ui.label("Les exemples sont conçus pour comprendre les effets avant de les implémenter.");
+            ui.label(
+                "Les exemples sont conçus pour comprendre les effets avant de les implémenter.",
+            );
             if ui.button("Ouvrir le guide").clicked() {
                 self.state.select_page(Page::Learn);
             }
@@ -264,7 +290,10 @@ impl Shell {
             .selected_text(self.state.example.title())
             .show_ui(ui, |ui| {
                 for example in Example::ALL {
-                    if ui.selectable_label(self.state.example == example, example.title()).clicked() {
+                    if ui
+                        .selectable_label(self.state.example == example, example.title())
+                        .clicked()
+                    {
                         self.state.select_example(example);
                     }
                 }
@@ -278,13 +307,22 @@ impl Shell {
             ui.colored_label(GREEN, "Démonstration pédagogique active");
             match example {
                 Example::Geometry => {
-                    ui.add(egui::Slider::new(&mut self.state.demo_angle, 0.0..=360.0).text("Rotation (°)"));
+                    ui.add(
+                        egui::Slider::new(&mut self.state.demo_angle, 0.0..=360.0)
+                            .text("Rotation (°)"),
+                    );
                 }
                 Example::Lighting => {
-                    ui.add(egui::Slider::new(&mut self.state.demo_angle, 0.0..=180.0).text("Angle lumière (°)"));
+                    ui.add(
+                        egui::Slider::new(&mut self.state.demo_angle, 0.0..=180.0)
+                            .text("Angle lumière (°)"),
+                    );
                 }
                 Example::Bloom => {
-                    ui.add(egui::Slider::new(&mut self.state.demo_strength, 0.0..=1.0).text("Intensité du halo"));
+                    ui.add(
+                        egui::Slider::new(&mut self.state.demo_strength, 0.0..=1.0)
+                            .text("Intensité du halo"),
+                    );
                 }
                 _ => {}
             }
@@ -293,7 +331,11 @@ impl Shell {
             self.stress_controls(ui);
         }
         ui.add_space(8.0);
-        dev_panel(ui, "Exemple 3D", "Le schéma et le texte ne constituent pas une scène 3D. Le chargement, le rendu et les mesures moteur seront ajoutés par étape.");
+        dev_panel(
+            ui,
+            "Exemple 3D",
+            "Le schéma et le texte ne constituent pas une scène 3D. Le chargement, le rendu et les mesures moteur seront ajoutés par étape.",
+        );
     }
 
     fn learn(&mut self, ui: &mut egui::Ui) {
@@ -315,45 +357,72 @@ impl Shell {
                 });
         }
         ui.add_space(8.0);
-        dev_panel(ui, "Documentation interactive du renderer", "Les liens vers les passes GPU, ressources et objets de scène seront ajoutés après leur implémentation.");
+        dev_panel(
+            ui,
+            "Documentation interactive du renderer",
+            "Les liens vers les passes GPU, ressources et objets de scène seront ajoutés après leur implémentation.",
+        );
     }
 
     fn preferences(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new("Interface · actif").default_open(true).show(ui, |ui| {
-            ui.add(egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125).text("Échelle (%)"));
-            ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
-            ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
-            ui.checkbox(&mut self.state.draft.console, "Console visible");
-            ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
-            if self.state.draft != self.state.effective {
-                ui.colored_label(AMBER, "Modifications non appliquées");
-            }
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Appliquer").clicked() {
-                    match self.state.apply() {
-                        Ok(()) => self.status = "Préférences appliquées".into(),
-                        Err(error) => self.state.error("Réglages invalides", error.into(), "Choisir une échelle valide."),
+        egui::CollapsingHeader::new("Interface · actif")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.add(
+                    egui::Slider::new(&mut self.state.draft.scale_percent, 80..=125)
+                        .text("Échelle (%)"),
+                );
+                ui.checkbox(&mut self.state.draft.dark, "Thème sombre");
+                ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
+                ui.checkbox(&mut self.state.draft.console, "Console visible");
+                ui.checkbox(&mut self.state.draft.help, "Aide contextuelle");
+                if self.state.draft != self.state.effective {
+                    ui.colored_label(AMBER, "Modifications non appliquées");
+                }
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Appliquer").clicked() {
+                        match self.state.apply() {
+                            Ok(()) => self.status = "Préférences appliquées".into(),
+                            Err(error) => self.state.error(
+                                "Réglages invalides",
+                                error.into(),
+                                "Choisir une échelle valide.",
+                            ),
+                        }
                     }
-                }
-                if ui.button("Annuler").clicked() {
-                    self.state.cancel();
-                    self.status = "Modifications annulées".into();
-                }
-                if ui.button("Défaut").clicked() {
-                    self.state.reset();
-                    self.status = "Valeurs par défaut proposées ; appliquer pour confirmer".into();
+                    if ui.button("Annuler").clicked() {
+                        self.state.cancel();
+                        self.status = "Modifications annulées".into();
+                    }
+                    if ui.button("Défaut").clicked() {
+                        self.state.reset();
+                        self.status =
+                            "Valeurs par défaut proposées ; appliquer pour confirmer".into();
+                    }
+                });
+                if ui
+                    .add_enabled(
+                        self.state.draft == self.state.effective,
+                        egui::Button::new("Enregistrer les préférences"),
+                    )
+                    .clicked()
+                {
+                    match self.state.effective.save(&self.path) {
+                        Ok(()) => {
+                            self.status = "Préférences enregistrées".into();
+                            self.state.info(
+                                "Enregistrement réussi",
+                                "Les préférences seront restaurées au prochain démarrage.",
+                            );
+                        }
+                        Err(error) => self.state.error(
+                            "Enregistrement impossible",
+                            error,
+                            "Vérifier les droits d'écriture du dossier de lancement.",
+                        ),
+                    }
                 }
             });
-            if ui.add_enabled(self.state.draft == self.state.effective, egui::Button::new("Enregistrer les préférences")).clicked() {
-                match self.state.effective.save(&self.path) {
-                    Ok(()) => {
-                        self.status = "Préférences enregistrées".into();
-                        self.state.info("Enregistrement réussi", "Les préférences seront restaurées au prochain démarrage.");
-                    }
-                    Err(error) => self.state.error("Enregistrement impossible", error, "Vérifier les droits d'écriture du dossier de lancement."),
-                }
-            }
-        });
     }
 
     fn debug(&mut self, ui: &mut egui::Ui) {
@@ -383,8 +452,20 @@ impl Shell {
         ui.separator();
         self.stress_controls(ui);
         ui.separator();
-        dev_panel(ui, "Debug 3D", "Le mode visuel de diagnostic sera connecté aux données réelles de la scène.");
-        for item in ["Normales", "Maillage / wireframe 3D", "Collisions", "Chunks / LOD", "Lumières", "Volumes", "Erreurs de shaders"] {
+        dev_panel(
+            ui,
+            "Debug 3D",
+            "Le mode visuel de diagnostic sera connecté aux données réelles de la scène.",
+        );
+        for item in [
+            "Normales",
+            "Maillage / wireframe 3D",
+            "Collisions",
+            "Chunks / LOD",
+            "Lumières",
+            "Volumes",
+            "Erreurs de shaders",
+        ] {
             dev_row(ui, item, "Données 3D non disponibles");
         }
     }
@@ -396,14 +477,23 @@ impl Shell {
         ui.small("Adaptateur détecté par wgpu pour la fenêtre, pas un benchmark du moteur.");
         ui.separator();
         for metric in [
-            "FPS du moteur", "Temps d'image / p95 / p99", "1 % low / 0,1 % low",
-            "Temps CPU / GPU", "RAM / VRAM", "Draw calls / triangles", "Charge de la scène",
+            "FPS du moteur",
+            "Temps d'image / p95 / p99",
+            "1 % low / 0,1 % low",
+            "Temps CPU / GPU",
+            "RAM / VRAM",
+            "Draw calls / triangles",
+            "Charge de la scène",
         ] {
             dev_row(ui, metric, "Non mesuré : renderer 3D absent");
         }
         ui.separator();
         self.stress_controls(ui);
-        dev_panel(ui, "Profilage et stress GPU", "Aucun nombre de FPS ni consommation mémoire n'est inventé.");
+        dev_panel(
+            ui,
+            "Profilage et stress GPU",
+            "Aucun nombre de FPS ni consommation mémoire n'est inventé.",
+        );
     }
 
     fn stress_controls(&mut self, ui: &mut egui::Ui) {
@@ -416,13 +506,19 @@ impl Shell {
                     ui.selectable_value(&mut self.stress_index, i, *name);
                 }
             });
-        ui.label(format!("{} transitions", model::STRESS_LOADS[self.stress_index]));
+        ui.label(format!(
+            "{} transitions",
+            model::STRESS_LOADS[self.stress_index]
+        ));
         if ui.button("Exécuter le stress interface").clicked() {
             let start = Instant::now();
             let count = model::stress(model::STRESS_LOADS[self.stress_index]);
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
             self.stress_result = Some((count, elapsed));
-            self.state.info("Stress interface terminé", &format!("{count} transitions validées en {elapsed:.3} ms (CPU état uniquement)."));
+            self.state.info(
+                "Stress interface terminé",
+                &format!("{count} transitions validées en {elapsed:.3} ms (CPU état uniquement)."),
+            );
         }
         if let Some((count, ms)) = self.stress_result {
             ui.colored_label(GREEN, format!("{count} transitions validées · {ms:.3} ms"));
@@ -443,29 +539,48 @@ impl Shell {
         });
         ui.separator();
         ui.columns(2, |columns| {
-            ScrollArea::vertical().id_salt("log_rows").show(&mut columns[0], |ui| {
-                for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
-                    if self.filter.is_some_and(|s| s != item.severity) {
-                        continue;
+            ScrollArea::vertical()
+                .id_salt("log_rows")
+                .show(&mut columns[0], |ui| {
+                    for (i, item) in self.state.diagnostics.iter().enumerate().rev() {
+                        if self.filter.is_some_and(|s| s != item.severity) {
+                            continue;
+                        }
+                        let color = match item.severity {
+                            Severity::Info => CYAN,
+                            Severity::Warning => AMBER,
+                            Severity::Error => RED,
+                        };
+                        let label = format!(
+                            "[{}{}] {}",
+                            item.severity.label(),
+                            if item.example { " · DÉMO" } else { "" },
+                            item.title
+                        );
+                        if ui
+                            .selectable_label(
+                                self.state.detail == Some(i),
+                                RichText::new(label).color(color),
+                            )
+                            .clicked()
+                        {
+                            self.state.detail = Some(i);
+                        }
                     }
-                    let color = match item.severity {
-                        Severity::Info => CYAN,
-                        Severity::Warning => AMBER,
-                        Severity::Error => RED,
-                    };
-                    let label = format!("[{}{}] {}", item.severity.label(), if item.example { " · DÉMO" } else { "" }, item.title);
-                    if ui.selectable_label(self.state.detail == Some(i), RichText::new(label).color(color)).clicked() {
-                        self.state.detail = Some(i);
-                    }
-                }
-            });
-            ScrollArea::vertical().id_salt("log_detail").show(&mut columns[1], |ui| self.detail(ui));
+                });
+            ScrollArea::vertical()
+                .id_salt("log_detail")
+                .show(&mut columns[1], |ui| self.detail(ui));
         });
     }
 
     fn detail(&self, ui: &mut egui::Ui) {
         ui.strong("Explication");
-        if let Some(item) = self.state.detail.and_then(|i| self.state.diagnostics.get(i)) {
+        if let Some(item) = self
+            .state
+            .detail
+            .and_then(|i| self.state.diagnostics.get(i))
+        {
             if item.example {
                 ui.colored_label(AMBER, "Exemple pédagogique, pas une erreur réelle.");
             }
@@ -482,32 +597,77 @@ impl Shell {
 
     fn export(&mut self) {
         use std::fmt::Write as _;
-        let mut report = String::from("ASTERIVE diagnostic v1\nPérimètre : interface uniquement\nRenderer 3D : EN DEV\n");
+        let mut report = String::from(
+            "ASTERIVE diagnostic v1\nPérimètre : interface uniquement\nRenderer 3D : EN DEV\n",
+        );
         let _ = writeln!(report, "Adaptateur interface : {}", self.adapter);
         let _ = writeln!(report, "Erreurs réelles : {}", self.state.real_errors());
         report.push_str(&self.state.effective.encode());
         for item in &self.state.diagnostics {
-            let _ = writeln!(report, "[{}] exemple={} {}\n{}\n{}", item.severity.label(), item.example, item.title, item.explanation, item.suggestion);
+            let _ = writeln!(
+                report,
+                "[{}] exemple={} {}\n{}\n{}",
+                item.severity.label(),
+                item.example,
+                item.title,
+                item.explanation,
+                item.suggestion
+            );
         }
         let result = std::fs::create_dir_all("test-output")
             .and_then(|()| std::fs::write("test-output/diagnostic.txt", report));
         match result {
             Ok(()) => {
                 self.status = "Diagnostic exporté : test-output/diagnostic.txt".into();
-                self.state.info("Diagnostic exporté", "Fichier local créé, sans envoi réseau.");
+                self.state.info(
+                    "Diagnostic exporté",
+                    "Fichier local créé, sans envoi réseau.",
+                );
             }
-            Err(error) => self.state.error("Export impossible", error.to_string(), "Vérifier les droits d'écriture."),
+            Err(error) => self.state.error(
+                "Export impossible",
+                error.to_string(),
+                "Vérifier les droits d'écriture.",
+            ),
         }
     }
 }
 
 fn engine_settings(ui: &mut egui::Ui) {
     for (title, items) in [
-        ("Affichage moteur", &["Résolution interne", "VSync moteur", "Limite FPS moteur", "Échelle de rendu", "HDR"][..]),
-        ("Qualité graphique", &["Ombres", "Éclairage", "Réflexions", "Textures", "Anticrénelage", "Bloom"][..]),
-        ("Caméra 3D", &["Vitesse", "Sensibilité", "Champ de vision", "Lissage"][..]),
-        ("Environnement", &["Ciel", "Soleil / Lune", "Atmosphère", "Terrain"][..]),
-        ("Optimisation", &["LOD", "Culling", "Instancing", "Streaming"][..]),
+        (
+            "Affichage moteur",
+            &[
+                "Résolution interne",
+                "VSync moteur",
+                "Limite FPS moteur",
+                "Échelle de rendu",
+                "HDR",
+            ][..],
+        ),
+        (
+            "Qualité graphique",
+            &[
+                "Ombres",
+                "Éclairage",
+                "Réflexions",
+                "Textures",
+                "Anticrénelage",
+                "Bloom",
+            ][..],
+        ),
+        (
+            "Caméra 3D",
+            &["Vitesse", "Sensibilité", "Champ de vision", "Lissage"][..],
+        ),
+        (
+            "Environnement",
+            &["Ciel", "Soleil / Lune", "Atmosphère", "Terrain"][..],
+        ),
+        (
+            "Optimisation",
+            &["LOD", "Culling", "Instancing", "Streaming"][..],
+        ),
     ] {
         ui.horizontal_wrapped(|ui| {
             dev(ui);

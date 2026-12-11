@@ -45,12 +45,17 @@ impl Preferences {
             if !keys.insert(key) {
                 return Err(format!("Clé dupliquée : {key}"));
             }
-            let boolean = || value.parse::<bool>().map_err(|_| format!("Booléen invalide : {key}"));
+            let boolean = || {
+                value
+                    .parse::<bool>()
+                    .map_err(|_| format!("Booléen invalide : {key}"))
+            };
             match key {
                 "version" if value == "1" => version = true,
                 "version" => return Err("Version de préférences non supportée".to_owned()),
                 "scale_percent" => {
-                    result.scale_percent = value.parse().map_err(|_| "Échelle invalide".to_owned())?
+                    result.scale_percent =
+                        value.parse().map_err(|_| "Échelle invalide".to_owned())?
                 }
                 "dark" => result.dark = boolean()?,
                 "grid" => result.grid = boolean()?,
@@ -101,7 +106,10 @@ mod tests {
             help: true,
         };
         assert_eq!(Preferences::decode(&p.encode()), Ok(p));
-        assert_eq!(Preferences::decode("version=1\n"), Ok(Preferences::default()));
+        assert_eq!(
+            Preferences::decode("version=1\n"),
+            Ok(Preferences::default())
+        );
     }
 
     #[test]
@@ -126,7 +134,11 @@ mod tests {
         let path = dir.join("prefs.ui");
         assert_eq!(Preferences::load(&path), Ok(Preferences::default()));
         Preferences::default().save(&path).unwrap();
-        let new = Preferences { grid: false, scale_percent: 110, ..Preferences::default() };
+        let new = Preferences {
+            grid: false,
+            scale_percent: 110,
+            ..Preferences::default()
+        };
         new.save(&path).unwrap();
         assert_eq!(Preferences::load(&path), Ok(new));
         assert!(!path.with_extension("ui.tmp").exists());

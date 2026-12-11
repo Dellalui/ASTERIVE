@@ -47,13 +47,27 @@ impl Example {
 
     pub fn explanation(self) -> &'static str {
         match self {
-            Self::Geometry => "Un maillage décrit des sommets et des faces. La projection transforme les positions 3D en coordonnées de l'écran. Ce schéma trace les arêtes d'un cube avec une rotation et une projection orthographique ; il ne rend ni profondeur, ni matériau.",
-            Self::Lighting => "Dans le modèle diffus de Lambert, la lumière dépend du produit scalaire entre la normale de la surface et la direction vers la lumière. Une surface perpendiculaire aux rayons reçoit davantage de lumière. L'angle de 90° donne une incidence nulle.",
-            Self::Bloom => "Le bloom sélectionne les zones lumineuses puis diffuse leur énergie visuelle dans les pixels voisins. Il n'agrandit pas l'objet et ne constitue pas un éclairage physique. Ici, plusieurs disques concentriques illustrent le principe ; aucune passe HDR n'est exécutée.",
-            Self::Terrain => "Le niveau de détail (LOD) simplifie les objets lointains. Les chunks permettent de charger et de libérer des régions. Il faudra mesurer la mémoire, les transitions et les raccords entre résolutions.",
-            Self::Atmosphere => "La lumière traverse un milieu de densité variable. La diffusion dépend de la longueur d'onde, du trajet et de l'angle. Le futur exemple distinguera atmosphère locale et vide spatial.",
-            Self::Stress => "Un scénario de stress fixe la charge et les actions pour comparer des résultats. Les cinq charges actuelles testent uniquement les transitions d'interface ; la géométrie, le GPU et la mémoire du futur moteur ne sont pas mesurés.",
-            Self::Particles => "Les effets reposent sur des particules à durée de vie limitée. Leur émission, simulation, rendu et libération doivent être bornés. Aucun système de particules n'est encore actif.",
+            Self::Geometry => {
+                "Un maillage décrit des sommets et des faces. La projection transforme les positions 3D en coordonnées de l'écran. Ce schéma trace les arêtes d'un cube avec une rotation et une projection orthographique ; il ne rend ni profondeur, ni matériau."
+            }
+            Self::Lighting => {
+                "Dans le modèle diffus de Lambert, la lumière dépend du produit scalaire entre la normale de la surface et la direction vers la lumière. Une surface perpendiculaire aux rayons reçoit davantage de lumière. L'angle de 90° donne une incidence nulle."
+            }
+            Self::Bloom => {
+                "Le bloom sélectionne les zones lumineuses puis diffuse leur énergie visuelle dans les pixels voisins. Il n'agrandit pas l'objet et ne constitue pas un éclairage physique. Ici, plusieurs disques concentriques illustrent le principe ; aucune passe HDR n'est exécutée."
+            }
+            Self::Terrain => {
+                "Le niveau de détail (LOD) simplifie les objets lointains. Les chunks permettent de charger et de libérer des régions. Il faudra mesurer la mémoire, les transitions et les raccords entre résolutions."
+            }
+            Self::Atmosphere => {
+                "La lumière traverse un milieu de densité variable. La diffusion dépend de la longueur d'onde, du trajet et de l'angle. Le futur exemple distinguera atmosphère locale et vide spatial."
+            }
+            Self::Stress => {
+                "Un scénario de stress fixe la charge et les actions pour comparer des résultats. Les cinq charges actuelles testent uniquement les transitions d'interface ; la géométrie, le GPU et la mémoire du futur moteur ne sont pas mesurés."
+            }
+            Self::Particles => {
+                "Les effets reposent sur des particules à durée de vie limitée. Leur émission, simulation, rendu et libération doivent être bornés. Aucun système de particules n'est encore actif."
+            }
         }
     }
 

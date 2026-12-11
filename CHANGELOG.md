@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié — compatibilité compilateur
+
+- Huit épaisseurs de trait explicitement f32, sans changement de rendu.
+- Formatage Rust et refus des avertissements d'incompatibilité future dans le code Asterive.
+
 ## 0.1.0-dev — interface native initiale (11 décembre 2026)
 
 - Six espaces en français, panneaux latéraux, console, scène vierge et indicateurs EN DEV rouges.

@@ -33,3 +33,7 @@ Exports JSON versionnés : version du moteur/commit, plateforme, GPU/pilote si c
 - `cargo run --release -- --smoke-ui` : démarre une vraie fenêtre wgpu, parcourt six pages et les trois schémas, reçoit huit captures GPU, vérifie taille et présence de rouge, écrit les images PPM dans test-output/ui-smoke/. Timeout explicite ; pas d'écriture des préférences utilisateur. CI Linux sous Xvfb et Vulkan logiciel. Ne remplace pas une recette visuelle humaine ni un test GPU matériel.
 - Stress interface : 10 / 100 / 1000 / 10000 / 50000 transitions déterministes (navigation, exemples, préférences et journal borné à 64 événements), exécution isolée. La durée affichée est un temps CPU d'état, jamais un FPS. La scène de stress 3D reste EN DEV.
 - Recette manuelle : redimensionner, ouvrir toutes les pages, changer les trois démonstrations, vérifier les mentions EN DEV, filtrer un diagnostic pédagogique, exporter, appliquer/annuler/rétablir et enregistrer les préférences, relancer et tester le plein écran. Vérifier la lisibilité à petite taille et DPI élevé.
+
+### Compatibilité compilateur
+
+Le noyau et le binaire utilisent deny(future_incompatible) pour transformer les avertissements d'incompatibilité future du code Asterive en erreurs. Les tests existants et le contrôle rustfmt restent actifs. Ne pas contourner ces contrôles par allow ou suppression de tests.
