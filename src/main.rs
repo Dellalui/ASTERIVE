@@ -394,7 +394,10 @@ mod tests {
         let fast = options(&["--no-vsync"]);
         assert_eq!(fast.viewport.decorations, Some(false));
         assert!(!fast.vsync);
-        assert_eq!(fast.wgpu_options.present_mode, wgpu::PresentMode::AutoNoVsync);
+        assert_eq!(
+            fast.wgpu_options.present_mode,
+            wgpu::PresentMode::AutoNoVsync
+        );
         for args in [
             ["--native-titlebar", "--custom-titlebar"],
             ["--custom-titlebar", "--native-titlebar"],
