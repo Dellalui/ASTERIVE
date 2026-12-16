@@ -345,7 +345,8 @@ impl Shell {
             let anchor = if let (DragSource::Tab(_), Place::Docked(zone)) = (source, target) {
                 self.panels.layout.group(zone).find_map(|dock| {
                     let rect = self.panels.tab_rects[dock as usize]?;
-                    rect.contains(pos).then_some((dock, pos.x >= rect.center().x))
+                    rect.contains(pos)
+                        .then_some((dock, pos.x >= rect.center().x))
                 })
             } else {
                 None

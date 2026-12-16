@@ -891,7 +891,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn preference_tabs_share_draft_and_keep_dialog_centered() {
         let ctx = egui::Context::default();
@@ -1037,7 +1036,9 @@ mod tests {
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let before = shell.panels.layout.clone();
-        let start = shell.panels.tab_rects[Dock::Files as usize].unwrap().center();
+        let start = shell.panels.tab_rects[Dock::Files as usize]
+            .unwrap()
+            .center();
         let end = shell.panels.rects[Zone::Right as usize].unwrap().center();
         let _ = drag_tab(&ctx, &mut shell, start, end);
         assert_eq!(shell.panels.layout, before);

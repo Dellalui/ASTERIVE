@@ -575,7 +575,10 @@ impl EditorPanels {
         }
         ui.add_space(6.0);
         if wide {
-            ui.checkbox(&mut self.locked, "Verrouiller le déplacement et le redimensionnement");
+            ui.checkbox(
+                &mut self.locked,
+                "Verrouiller le déplacement et le redimensionnement",
+            );
             if self.locked {
                 self.dragging = None;
             }
@@ -687,7 +690,12 @@ mod tests {
         );
         assert_eq!(
             layout.group(Zone::Right).collect::<Vec<_>>(),
-            vec![Dock::Properties, Dock::Engine, Dock::Layers, Dock::Hierarchy]
+            vec![
+                Dock::Properties,
+                Dock::Engine,
+                Dock::Layers,
+                Dock::Hierarchy
+            ]
         );
         assert_eq!(layout.selected(Zone::Right), Some(Dock::Layers));
         assert_eq!(layout.selected(Zone::Left), None);
