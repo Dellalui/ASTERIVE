@@ -87,10 +87,7 @@ impl World {
         let held = response.is_pointer_button_down_on();
         let secondary = ui.input(|i| i.pointer.secondary_down() && i.focused);
         let fly = self.active == 0 && held && secondary;
-        if enabled
-            && (hovered || dragging || fly)
-            && !egui::Popup::is_any_open(ui.ctx())
-        {
+        if enabled && (hovered || dragging || fly) && !egui::Popup::is_any_open(ui.ctx()) {
             let keyboard_free = !ui.ctx().wants_keyboard_input();
             ui.input(|input| {
                 if !input.focused {
