@@ -13,11 +13,21 @@ use std::{
 };
 use ui::Shell;
 
+fn use_custom_titlebar(args: impl IntoIterator<Item = String>) -> bool {
+    let mut custom = false;
+    for arg in args {
+        match arg.as_str() {
+            "--native-titlebar" => return false,
+            "--custom-titlebar" => custom = true,
+            _ => {}
+        }
+    }
+    custom
+}
+
 fn main() -> eframe::Result {
     let smoke = std::env::args().any(|arg| arg == "--smoke-ui");
-    // The fallback preserves ordinary OS decorations when a compositor
-    // does not support custom window move/resize reliably.
-    let custom_chrome = !std::env::args().any(|arg| arg == "--native-titlebar");
+    let custom_chrome = use_custom_titlebar(std::env::args().skip(1));
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
@@ -363,6 +373,17 @@ fn check_capture(image: &ColorImage, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_titlebar_is_default_and_takes_priority() {
+        let custom = |args: &[&str]| use_custom_titlebar(args.iter().map(|s| s.to_string()));
+        assert!(!custom(&[]));
+        assert!(!custom(&["--smoke-ui"]));
+        assert!(custom(&["--custom-titlebar"]));
+        assert!(!custom(&["--native-titlebar", "--custom-titlebar"]));
+        assert!(!custom(&["--custom-titlebar", "--native-titlebar"]));
+    }
+
     use egui::{Pos2, RawInput, Rect, Vec2};
 
     #[test]
@@ -1076,7 +1097,10 @@ mod tests {
         let start = shell.panels.tab_rects[Dock::Files as usize]
             .unwrap()
             .center();
-        let bottom = Pos2::new(layout.workspace.center().x, ctx.content_rect().bottom() - 3.0);
+        let bottom = Pos2::new(
+            layout.workspace.center().x,
+            ctx.content_rect().bottom() - 3.0,
+        );
         let _ = drag_tab(&ctx, &mut shell, start, bottom);
         assert_eq!(
             shell.panels.layout.place(Dock::Files),

@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — fenêtre principale
+
+- Barre système par défaut pour confier le déplacement et le redimensionnement au bureau dès le clic. Barre intégrée disponible avec `--custom-titlebar`. Fluidité à vérifier sur matériel réel.
+
 ## Non publié — dépôt sur les bords de l'éditeur
 
 - Cibles de dépôt étendues aux bords de la scène et de la fenêtre, y compris zones haut/bas vides ; onglet déplacé ramené dans la partie visible de sa barre.

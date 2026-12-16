@@ -119,3 +119,7 @@ Assistant `DEBLOQUER.cmd` : tests Windows CI du code retour de `--help` (0) et d
 ### Correction des bords de dépôt
 
 Le test `drag_edge_bands_cover_empty_top_bottom_and_outer_window_edges` vérifie les cinq bandes, leur géométrie disjointe, les bords externes du rectangle éditeur et le centre toujours flottant. `actual_drag_reaches_all_five_edge_bands_and_window_header_footer` simule les événements souris depuis un panneau, vers les cinq ancrages dont haut/bas initialement vides, puis vers le bandeau et le pied de fenêtre. Le panneau déplacé doit être actif après chaque dépôt et rester accessible dans la barre défilante. Les cinq charges de stress vérifient également la géométrie et la destination des cinq bandes à chaque transition ; les tests précédents et 16 captures sont conservés. Recette Windows/Linux en mode large : répéter sur les bords, zones vides et occupées, et avec une barre d'onglets trop longue. Non exécuté localement.
+
+## Déplacement de la fenêtre principale
+
+Sous Windows et Linux, comparer `cargo run --release` et `cargo run --release -- --custom-titlebar` sur le même écran. Répéter dix glissements rapides puis lents par la barre de titre. Distinguer le délai initial des à-coups pendant le trajet. Vérifier le double-clic, les bords, le retour du plein écran et le déplacement indépendant des panneaux. En cas de conflit, `--native-titlebar` est prioritaire. Consigner le système, le compositeur, la fréquence et les saccades observées.
