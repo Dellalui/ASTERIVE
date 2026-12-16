@@ -1,4 +1,4 @@
-//! Empty scene and project panels, reused in every dock or floating viewport.
+//! Scene and project panels, reused in every dock or floating viewport.
 use super::{dev, dev_row, theme};
 use eframe::egui::{self, RichText};
 
@@ -29,8 +29,8 @@ pub(crate) fn elements(ui: &mut egui::Ui, sections: [bool; 2]) {
         section(ui, "Hiérarchie");
         theme::well(ui).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.small("Aucun élément dans la scène.")
-                .on_hover_text("Les objets, caméras, lumières et groupes apparaîtront ici.");
+            ui.small("Cube · 1 m")
+                .on_hover_text("Centre (0, 0, 0) · arête de 1 m");
             dev_row(
                 ui,
                 "Ajouter un élément",

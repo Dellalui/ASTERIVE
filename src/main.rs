@@ -60,6 +60,7 @@ fn main() -> eframe::Result {
                 .wgpu_render_state
                 .as_ref()
                 .map(|state| {
+                    ui::gpu::install(state);
                     let info = state.adapter.get_info();
                     format!("{} · {:?}", info.name, info.backend)
                 })
@@ -328,15 +329,21 @@ fn check_editor_depth(
         rgb_sum(header_top) >= rgb_sum(header_bottom) + 18,
         "Header surface is flat: {header_top:?} / {header_bottom:?}"
     );
-    // Stay between the 32-point grid lines, away from the empty-scene card.
-    let origin = layout.workspace.left_top();
-    let near = sample(origin + egui::vec2(4.0, 48.0));
-    let far = sample(origin + egui::vec2(28.0, 48.0));
-    assert!(
-        rgb_sum(far) >= rgb_sum(near) + 10,
-        "Inset shadow not visible: near={near:?}, far={far:?}"
-    );
-    println!("ASTERIVE_EDITOR_DEPTH_OK panels={colors:?} edge={near:?} interior={far:?}");
+    // The projected grid replaces the flat card. Check the cube and both world axes.
+    let view = layout.workspace;
+    let center = sample(view.center() + egui::vec2(0.0, 14.0));
+    assert!(rgb_sum(center) > 250, "Missing cube: {center:?}");
+    let (mut red, mut blue, mut dark) = (0, 0, 0);
+    for y in 48..view.height() as usize - 30 {
+        for x in 12..view.width() as usize - 12 {
+            let c = sample(view.min + egui::vec2(x as f32, y as f32));
+            red += usize::from(c.r() > 140 && c.b() < 110);
+            blue += usize::from(c.b() > 140 && c.r() < 110);
+            dark += usize::from(rgb_sum(c) < 60);
+        }
+    }
+    assert!(red > 20 && blue > 20 && dark > 1000, "Grid: {red} {blue} {dark}");
+    println!("ASTERIVE_EDITOR_DEPTH_OK panels={colors:?} cube={center:?}");
 }
 
 fn check_capture(image: &ColorImage, name: &str) {
@@ -528,7 +535,7 @@ mod tests {
                 }
                 if editor {
                     assert!(
-                        visible.iter().any(|text| text == "SCÈNE VIERGE"),
+                        visible.iter().any(|text| text == "Perspective"),
                         "Scene hidden at {size:?} {scale}%"
                     );
                 }
@@ -617,7 +624,7 @@ mod tests {
                 assert!(!has("Stress de l'interface"), "stress has its own dock");
                 assert_eq!(shell.layout.unwrap().filter.is_some(), editor);
                 if editor {
-                    assert!(has("SCÈNE VIERGE"), "{page:?} {size:?}");
+                    assert!(has("Perspective"), "{page:?} {size:?}");
                     if wide {
                         assert!(shell.panels.rects[Zone::LeftLower as usize].is_some());
                         let expected = match page {
@@ -657,7 +664,7 @@ mod tests {
             labels
         };
         for (dock, title) in [
-            (Dock::Hierarchy, "Aucun élément dans la scène."),
+            (Dock::Hierarchy, "Cube · 1 m"),
             (Dock::Layers, "Aucun calque créé."),
             (Dock::Properties, "Aucun élément sélectionné"),
             (Dock::Files, "Aucun projet ouvert"),
@@ -685,7 +692,7 @@ mod tests {
         shell.panels.toggle(Dock::Properties, false);
         let labels = paint(&mut shell, [800.0, 640.0]);
         assert!(labels.iter().any(|s| s == "Aucun élément sélectionné"));
-        assert!(!labels.iter().any(|s| s == "Aucun élément dans la scène."));
+        assert!(!labels.iter().any(|s| s == "Cube · 1 m"));
         assert_eq!(shell.panels.layout, before);
         shell.state.select_page(Page::Examples);
         assert!(
@@ -917,7 +924,7 @@ mod tests {
         let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Éditeur");
         let output = menu_click_at(&ctx, &mut shell, pos, "Éditeur");
         assert_eq!(shell.settings_tab, ui::SettingsTab::Editor);
-        let _ = menu_click(&ctx, &mut shell, &output, "Grille 2D");
+        let _ = menu_click(&ctx, &mut shell, &output, "Grille 3D");
         assert_ne!(shell.state.draft, shell.state.effective);
         let _ = menu_frame(
             &ctx,
@@ -973,8 +980,8 @@ mod tests {
             );
         }
         assert!(!labels.iter().any(|label| label == "Thème sombre"));
-        assert!(labels.iter().any(|label| label == "Grille 2D"));
-        let output = menu_click(&ctx, &mut shell, &output, "Grille 2D");
+        assert!(labels.iter().any(|label| label == "Grille 3D"));
+        let output = menu_click(&ctx, &mut shell, &output, "Grille 3D");
         assert_ne!(shell.state.draft.grid, before.grid);
         let pos = header_menu_target(&output, shell.settings_rect.unwrap(), "Aide");
         let output = menu_click_at(&ctx, &mut shell, pos, "Aide");

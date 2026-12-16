@@ -1,6 +1,6 @@
 //! One renderer for docked, embedded floating and native tool windows.
 use super::dock_layout::{Dock, DragSource, Place, Plan, Zone};
-use super::{Shell, diagrams, editor_panels, theme};
+use super::{Shell, editor_panels, theme};
 use eframe::egui::{self, Color32, CursorIcon, Id, Pos2, Rect, ScrollArea, Sense, Stroke, Vec2};
 
 impl Shell {
@@ -54,7 +54,11 @@ impl Shell {
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         scene.shrink_clip_rect(scene_rect);
-        diagrams::viewport(&mut scene, self.state.effective.grid);
+        self.world.draw(
+            &mut scene,
+            self.state.effective.grid,
+            !self.settings_open && self.panels.dragging.is_none(),
+        );
         if wide {
             for zone in Zone::ALL {
                 if let Some(rect) = plan.zones[zone as usize] {

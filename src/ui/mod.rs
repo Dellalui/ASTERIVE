@@ -1,9 +1,12 @@
+mod camera;
 mod diagrams;
 pub(crate) mod dock_layout;
 mod dock_view;
 pub(crate) mod editor_panels;
+pub(crate) mod gpu;
 pub(crate) mod theme;
 mod window_chrome;
+mod world;
 
 use asterive::{
     catalog::Example,
@@ -88,6 +91,7 @@ impl SettingsTab {
 }
 
 pub struct Shell {
+    world: world::World,
     pub state: State,
     path: PathBuf,
     adapter: String,
@@ -153,6 +157,7 @@ impl Shell {
         }
         let saved_layout = layout.clone();
         Self {
+            world: world::World::default(),
             state,
             path,
             adapter,
@@ -175,7 +180,7 @@ impl Shell {
             settings_open: false,
             settings_tab: SettingsTab::default(),
             settings_rect: None,
-            status: "Interface native · scène 3D en développement".into(),
+            status: "Monde 3D · F pour recadrer".into(),
         }
     }
 
@@ -459,7 +464,7 @@ impl Shell {
             }
             if self.state.page == Page::Editor {
                 let mut grid = self.state.effective.grid;
-                if ui.checkbox(&mut grid, "Grille 2D").changed() {
+                if ui.checkbox(&mut grid, "Grille 3D").changed() {
                     self.state.effective.grid = grid;
                     self.state.draft.grid = grid;
                 }
@@ -642,7 +647,7 @@ impl Shell {
                                 }
                                 SettingsTab::Editor => {
                                     ui.label("Affichage de l'atelier et outils de travail.");
-                                    ui.checkbox(&mut self.state.draft.grid, "Grille 2D");
+                                    ui.checkbox(&mut self.state.draft.grid, "Grille 3D");
                                     ui.checkbox(
                                         &mut self.state.draft.console,
                                         "Console dans l'éditeur",
