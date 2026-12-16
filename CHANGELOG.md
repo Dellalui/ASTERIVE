@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — ancrage des panneaux
+
+- Deux groupes par colonne et deux sous la scène, avec séparateurs réglables. Le bandeau supérieur refuse les panneaux. Les anciens onglets du haut passent en bas de la colonne droite lors de la lecture des dispositions v1 et v2.
+
 ## Non publié — fenêtre principale
 
 - Sous Windows, le lancement normal reprend le mode `--no-vsync` validé sur le poste signalé. `--vsync` rétablit le réglage précédent. Linux reste inchangé.

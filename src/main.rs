@@ -100,7 +100,7 @@ const CAPTURES: [(Page, Option<Example>, &str); 16] = [
     (Page::Editor, None, "engine-settings"),
     (Page::Editor, None, "stress-dock"),
     (Page::Editor, None, "floating-engine"),
-    (Page::Editor, None, "redocked-top"),
+    (Page::Editor, None, "redocked-right"),
     (Page::Editor, None, "editor-compact"),
     (Page::Editor, None, "editor-compact-properties"),
     (Page::Settings, None, "settings-compact"),
@@ -172,7 +172,7 @@ impl Smoke {
                 shell.state.draft = shell.state.effective;
             } else if matches!(
                 name,
-                "engine-settings" | "stress-dock" | "floating-engine" | "redocked-top"
+                "engine-settings" | "stress-dock" | "floating-engine" | "redocked-right"
             ) {
                 use ui::dock_layout::{Dock, Place, Zone};
                 shell.state.effective.dark = true;
@@ -181,10 +181,10 @@ impl Smoke {
                     "engine-settings" => shell.panels.layout.open(Dock::Engine),
                     "stress-dock" => shell.panels.layout.open(Dock::Stress),
                     "floating-engine" => shell.panels.layout.move_to(Dock::Engine, Place::Floating),
-                    "redocked-top" => shell
+                    "redocked-right" => shell
                         .panels
                         .layout
-                        .move_to(Dock::Engine, Place::Docked(Zone::Top)),
+                        .move_to(Dock::Engine, Place::Docked(Zone::RightLower)),
                     _ => unreachable!(),
                 }
             } else if name == "editor-compact-properties" {
@@ -274,7 +274,7 @@ fn check_editor_depth(
     image: &ColorImage,
     ctx: &egui::Context,
     layout: ui::LayoutMetrics,
-    zones: [Option<egui::Rect>; 5],
+    zones: [Option<egui::Rect>; 6],
 ) {
     use egui::{Color32, Pos2};
     use ui::dock_layout::Zone;
@@ -1086,7 +1086,7 @@ mod tests {
     }
 
     #[test]
-    fn actual_drag_reaches_all_five_edge_bands_and_window_header_footer() {
+    fn actual_drag_reaches_six_bands_and_rejects_header() {
         use ui::dock_layout::{Dock, Place, Plan, Zone};
         let ctx = egui::Context::default();
         let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
@@ -1099,7 +1099,8 @@ mod tests {
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         let _ = menu_frame(&ctx, &mut shell, Vec::new());
         for zone in [
-            Zone::Top,
+            Zone::RightLower,
+            Zone::BottomRight,
             Zone::Bottom,
             Zone::Right,
             Zone::Left,
@@ -1126,11 +1127,10 @@ mod tests {
             .unwrap()
             .center();
         let top = Pos2::new(layout.workspace.center().x, layout.header.center().y);
+        let before = shell.panels.layout.clone();
         let _ = drag_tab(&ctx, &mut shell, start, top);
-        assert_eq!(
-            shell.panels.layout.place(Dock::Files),
-            Place::Docked(Zone::Top)
-        );
+        assert_eq!(shell.panels.layout, before);
+        assert!(shell.panels.dragging.is_none());
         let start = shell.panels.tab_rects[Dock::Files as usize]
             .unwrap()
             .center();

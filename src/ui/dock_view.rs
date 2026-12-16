@@ -40,7 +40,7 @@ impl Shell {
             }
         } else {
             Plan {
-                zones: [None; 5],
+                zones: [None; 6],
                 scene: area,
             }
         };
@@ -80,9 +80,8 @@ impl Shell {
         let surface = match zone {
             Zone::Left => theme::Surface::Elements,
             Zone::LeftLower => theme::Surface::Files,
-            Zone::Right => theme::Surface::Properties,
-            Zone::Top => theme::Surface::Header,
-            Zone::Bottom => theme::Surface::Journal,
+            Zone::Right | Zone::RightLower => theme::Surface::Properties,
+            Zone::Bottom | Zone::BottomRight => theme::Surface::Journal,
         };
         ui.painter_at(rect).add(theme::surface_gradient(
             rect,
@@ -271,20 +270,49 @@ impl Shell {
                 Pos2::new(rect.right(), y),
             );
         }
-        for (zone, id) in [
-            (Zone::Right, "editor_properties"),
-            (Zone::Top, "editor_top"),
-            (Zone::Bottom, "editor_bottom"),
-        ] {
-            if let Some(rect) = plan.zones[zone as usize] {
-                let (a, b) = match zone {
-                    Zone::Right => (rect.left_top(), rect.left_bottom()),
-                    Zone::Top => (rect.left_bottom(), rect.right_bottom()),
-                    Zone::Bottom => (rect.left_top(), rect.right_top()),
-                    _ => unreachable!(),
-                };
-                self.resize_handle(ui, area, zone, id, a, b);
-            }
+        let right = plan.zones[Zone::Right as usize];
+        let lower = plan.zones[Zone::RightLower as usize];
+        if let Some(rect) = right.or(lower) {
+            self.resize_handle(
+                ui,
+                area,
+                Zone::Right,
+                "editor_properties",
+                Pos2::new(rect.left(), area.top()),
+                Pos2::new(rect.left(), area.bottom()),
+            );
+        }
+        if let (Some(_), Some(rect)) = (right, lower) {
+            self.resize_handle(
+                ui,
+                area,
+                Zone::RightLower,
+                "editor_right_lower",
+                rect.left_top(),
+                rect.right_top(),
+            );
+        }
+        let first = plan.zones[Zone::Bottom as usize];
+        let second = plan.zones[Zone::BottomRight as usize];
+        if let Some(rect) = first.or(second) {
+            self.resize_handle(
+                ui,
+                area,
+                Zone::Bottom,
+                "editor_bottom",
+                Pos2::new(plan.scene.left(), rect.top()),
+                Pos2::new(plan.scene.right(), rect.top()),
+            );
+        }
+        if let (Some(_), Some(rect)) = (first, second) {
+            self.resize_handle(
+                ui,
+                plan.scene,
+                Zone::BottomRight,
+                "editor_bottom_split",
+                rect.left_top(),
+                rect.left_bottom(),
+            );
         }
     }
 
@@ -299,7 +327,7 @@ impl Shell {
     ) {
         let hit = Rect::from_two_pos(a, b).expand(4.0);
         let response = ui.interact(hit, Id::new(name).with("__resize"), Sense::drag());
-        let vertical = matches!(zone, Zone::Left | Zone::Right);
+        let vertical = matches!(zone, Zone::Left | Zone::Right | Zone::BottomRight);
         if response.hovered() || response.dragged() {
             ui.ctx().set_cursor_icon(if vertical {
                 CursorIcon::ResizeHorizontal
@@ -313,9 +341,8 @@ impl Shell {
             if let Some(pos) = response.interact_pointer_pos() {
                 let size = match zone {
                     Zone::Left => pos.x - area.left(),
-                    Zone::Right => area.right() - pos.x,
-                    Zone::LeftLower | Zone::Bottom => area.bottom() - pos.y,
-                    Zone::Top => pos.y - area.top(),
+                    Zone::Right | Zone::BottomRight => area.right() - pos.x,
+                    Zone::LeftLower | Zone::RightLower | Zone::Bottom => area.bottom() - pos.y,
                 };
                 self.panels.layout.sizes[zone as usize] = size.clamp(40.0, 1200.0);
                 self.panels.layout.collapsed[zone as usize] = false;
@@ -342,6 +369,14 @@ impl Shell {
             return;
         }
         if let Some(pos) = pos {
+            if ui.ctx().content_rect().contains(pos) && pos.y < area.top() {
+                if released || !down {
+                    self.panels.dragging = None;
+                    self.panels.peek = None;
+                    ui.ctx().request_repaint();
+                }
+                return;
+            }
             let target = if !ui.ctx().content_rect().contains(pos) {
                 Place::Native
             } else {
@@ -409,9 +444,10 @@ impl Shell {
                     match zone {
                         Zone::Left => "G. haute",
                         Zone::LeftLower => "G. basse",
-                        Zone::Right => "Droite",
-                        Zone::Top => "Haut",
-                        Zone::Bottom => "Bas",
+                        Zone::Right => "D. haute",
+                        Zone::RightLower => "D. basse",
+                        Zone::Bottom => "Bas G.",
+                        Zone::BottomRight => "Bas D.",
                     },
                     egui::FontId::proportional(12.0),
                     Color32::WHITE,

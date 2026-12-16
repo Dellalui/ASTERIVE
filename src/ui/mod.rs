@@ -297,7 +297,7 @@ impl Shell {
         } else {
             self.panels.dragging = None;
             self.panels.peek = None;
-            self.panels.rects = [None; 5];
+            self.panels.rects = [None; 6];
         }
         // Render last so the modal covers all embedded tools. The scene
         // keeps the same layout, and no new OS window is created.
