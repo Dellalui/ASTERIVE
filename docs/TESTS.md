@@ -122,4 +122,6 @@ Le test `drag_edge_bands_cover_empty_top_bottom_and_outer_window_edges` vérifie
 
 ## Déplacement de la fenêtre principale
 
-Sous Windows et Linux, comparer `cargo run --release` et `cargo run --release -- --custom-titlebar` sur le même écran. Répéter dix glissements rapides puis lents par la barre de titre. Distinguer le délai initial des à-coups pendant le trajet. Vérifier le double-clic, les bords, le retour du plein écran et le déplacement indépendant des panneaux. En cas de conflit, `--native-titlebar` est prioritaire. Consigner le système, le compositeur, la fréquence et les saccades observées.
+Sous Windows et Linux, comparer `cargo run --release` et `cargo run --release -- --native-titlebar` sur le même écran. Répéter dix glissements rapides puis lents par la barre de titre. Distinguer le délai initial des à-coups pendant le trajet. Vérifier le double-clic, les bords, le retour du plein écran et le déplacement indépendant des panneaux. En cas de conflit, `--native-titlebar` est prioritaire. Consigner le système, le compositeur, la fréquence et les saccades observées.
+
+Refaire la comparaison avec `--no-vsync` seul, en gardant la barre Asterive. Comparer à taille et fréquence identiques. Le test unitaire contrôle la configuration demandée, sans mesurer la cadence du bureau ni garantir le mode effectif du pilote.

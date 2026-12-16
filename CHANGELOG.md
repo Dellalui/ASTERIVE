@@ -2,7 +2,7 @@
 
 ## Non publié — fenêtre principale
 
-- Barre système par défaut pour confier le déplacement et le redimensionnement au bureau dès le clic. Barre intégrée disponible avec `--custom-titlebar`. Fluidité à vérifier sur matériel réel.
+- Retour au bandeau Asterive par défaut. Le passage aux décorations système n’a pas résolu les saccades signalées sous Windows. Ajout de `--no-vsync` pour isoler la présentation GPU.
 
 ## Non publié — dépôt sur les bords de l'éditeur
 

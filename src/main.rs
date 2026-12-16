@@ -13,32 +13,42 @@ use std::{
 };
 use ui::Shell;
 
-fn use_custom_titlebar(args: impl IntoIterator<Item = String>) -> bool {
-    let mut custom = false;
+fn window_options(args: impl IntoIterator<Item = String>) -> eframe::NativeOptions {
+    let mut native = false;
+    let mut no_vsync = false;
     for arg in args {
         match arg.as_str() {
-            "--native-titlebar" => return false,
-            "--custom-titlebar" => custom = true,
+            "--native-titlebar" => native = true,
+            "--no-vsync" => no_vsync = true,
             _ => {}
         }
     }
-    custom
+    let mut options = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        viewport: egui::ViewportBuilder::default().with_decorations(native),
+        ..Default::default()
+    };
+    if no_vsync {
+        options.vsync = false;
+        options.wgpu_options.present_mode = wgpu::PresentMode::AutoNoVsync;
+    }
+    options
 }
 
 fn main() -> eframe::Result {
     let smoke = std::env::args().any(|arg| arg == "--smoke-ui");
-    let custom_chrome = use_custom_titlebar(std::env::args().skip(1));
+    let base = window_options(std::env::args().skip(1));
+    let custom_chrome = base.viewport.decorations == Some(false);
     let options = eframe::NativeOptions {
-        renderer: eframe::Renderer::Wgpu,
-        viewport: egui::ViewportBuilder::default()
+        viewport: base
+            .viewport
             .with_title("ASTERIVE Engine | Atelier graphique")
             .with_icon(Arc::new(ui::theme::icon()))
-            .with_decorations(!custom_chrome)
             .with_resizable(true)
             .with_inner_size([1440.0, 900.0])
             .with_min_inner_size([960.0, 640.0]),
         persist_window: false,
-        ..Default::default()
+        ..base
     };
     eframe::run_native(
         "Asterive",
@@ -373,18 +383,27 @@ fn check_capture(image: &ColorImage, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::{Pos2, RawInput, Rect, Vec2};
 
     #[test]
-    fn native_titlebar_is_default_and_takes_priority() {
-        let custom = |args: &[&str]| use_custom_titlebar(args.iter().map(|s| s.to_string()));
-        assert!(!custom(&[]));
-        assert!(!custom(&["--smoke-ui"]));
-        assert!(custom(&["--custom-titlebar"]));
-        assert!(!custom(&["--native-titlebar", "--custom-titlebar"]));
-        assert!(!custom(&["--custom-titlebar", "--native-titlebar"]));
+    fn titlebar_and_presentation_are_independent() {
+        let options = |args: &[&str]| window_options(args.iter().map(|s| s.to_string()));
+        let normal = options(&[]);
+        assert_eq!(normal.viewport.decorations, Some(false));
+        assert!(normal.vsync);
+        let fast = options(&["--no-vsync"]);
+        assert_eq!(fast.viewport.decorations, Some(false));
+        assert!(!fast.vsync);
+        assert_eq!(fast.wgpu_options.present_mode, wgpu::PresentMode::AutoNoVsync);
+        for args in [
+            ["--native-titlebar", "--custom-titlebar"],
+            ["--custom-titlebar", "--native-titlebar"],
+        ] {
+            let native = options(&args);
+            assert_eq!(native.viewport.decorations, Some(true));
+            assert!(native.vsync);
+        }
     }
-
-    use egui::{Pos2, RawInput, Rect, Vec2};
 
     #[test]
     fn all_pages_render_headlessly_at_desktop_and_compact_sizes() {
