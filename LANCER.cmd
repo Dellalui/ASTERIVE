@@ -6,8 +6,11 @@ rem Handle 9 stays open until the whole launch returns. A stale file is harmless
 (
     call :launch 9>>"%~dp0asterive-settings.launch.lock"
     if not defined ENTERED goto :busy
-    exit /b
+    goto :finished
 )
+
+:finished
+exit /b %errorlevel%
 
 :busy
 echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
