@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié — blocage Windows Code Integrity
+
+- Diagnostic ciblé des événements 3033/3077 après échec Cargo, affichage de la politique via CiTool en lecture seule et conservation du code de retour initial.
+- Tests de filtrage des événements et CI Windows dédiée ; aucune désactivation des protections.
+
 - Lanceur Windows : diagnostic détaillé par étape et code de retour.
 
 ## Non publié — lanceur Windows

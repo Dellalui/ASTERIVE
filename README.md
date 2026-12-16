@@ -54,7 +54,7 @@ La barre de titre personnalisée contient réduire, agrandir/restaurer et fermer
 
 Installer Rust stable (au minimum Rust 1.88), puis ouvrir un terminal à la racine du dépôt. Sous Windows, utiliser la chaîne MSVC avec les outils de compilation Visual Studio.
 
-Sous Windows, double-cliquer sur `LANCER.cmd` à la racine du dépôt : il sélectionne main, effectue un pull fast-forward uniquement, puis compile et lance ASTERIVE en Release. En cas d'échec, il affiche l'étape, le code de retour et le dossier courant, puis conserve la console ouverte. Les chemins et versions de Git et Cargo sont affichés. Git et Cargo doivent être disponibles dans PATH. Aucun reset forcé.
+Sous Windows, double-cliquer sur `LANCER.cmd` à la racine du dépôt : il sélectionne main, effectue un pull fast-forward uniquement, puis compile et lance ASTERIVE en Release. En cas d'échec, il affiche l'étape, le code de retour et le dossier courant, puis conserve la console ouverte. Les chemins et versions de Git et Cargo sont affichés. Git doit être disponible dans PATH ; Cargo est également recherché dans le dossier utilisateur. Aucun reset forcé. Si la compilation ou le lancement échoue, le lanceur recherche les événements Code Integrity liés au projet depuis le début de la compilation (3033/3077), affiche les fichiers bloqués et la liste des politiques avec `CiTool.exe -lp` si disponible. Une stratégie Windows peut bloquer les exécutables générés par Cargo (erreur 4551) ; réinstaller Rust ne résout pas ce cas. Le diagnostic ne modifie aucune politique et ne nécessite pas d'élévation automatique. Si la lecture est refusée, consulter le journal CodeIntegrity/Operational et faire vérifier la politique par son administrateur.
 
 ```sh
 cargo build --release

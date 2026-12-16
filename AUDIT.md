@@ -147,3 +147,7 @@ LANCER.cmd existant actualisé : répertoire du script, contrôle Git/Cargo, bra
 Huit étapes explicites, sorties Git/Cargo visibles, code de retour conservé, dossier courant et étape fautive affichés. Extensions CMD activées explicitement. Exécution Windows non testée.
 
 Le lanceur propose l'installation des prérequis manquants via Winget avec confirmation ; détection MSVC par vswhere ou cl. Validation Windows non exécutée. Le script est stocké en LF pour éviter les blobs CRLF non normalisés.
+
+### Blocage Windows Code Integrity (16 décembre 2026)
+
+Le journal du poste utilisateur confirme le blocage App Control (3077 accompagné de 3033, erreur système 4551) d'un build script Rust. Le lanceur interroge désormais les événements du projet depuis le début de la compilation et affiche les politiques avec CiTool en lecture seule. Pas de modification des protections, pas de réinstallation automatique ni de prétention à corriger la politique. Les événements étrangers sont filtrés ; un dossier cible externe ou un journal inaccessible peut limiter le diagnostic. Neuf cas de sélection d'événements synthétiques sont écrits et intégrés à une CI Windows dédiée. Exécution locale Windows non disponible ; recette du lanceur sur le poste bloqué nécessaire. Aucun impact moteur, données ou performances graphiques.

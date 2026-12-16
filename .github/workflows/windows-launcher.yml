@@ -1,0 +1,26 @@
+name: Windows launcher
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'LANCER.cmd'
+      - 'scripts/diagnostic-windows.ps1'
+      - 'tests/diagnostic-windows.ps1'
+      - '.github/workflows/windows-launcher.yml'
+  pull_request:
+    paths:
+      - 'LANCER.cmd'
+      - 'scripts/diagnostic-windows.ps1'
+      - 'tests/diagnostic-windows.ps1'
+      - '.github/workflows/windows-launcher.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Code Integrity event selection
+        shell: powershell
+        run: .\tests\diagnostic-windows.ps1

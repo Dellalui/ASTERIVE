@@ -1,5 +1,5 @@
 @echo off
-setlocal EnableExtensions
+setlocal EnableExtensions DisableDelayedExpansion
 title ASTERIVE - Diagnostic et lancement
 set "STEP=Acces au dossier du projet"
 echo [1/8] Dossier : "%~dp0"
@@ -55,12 +55,14 @@ git pull --ff-only origin main
 if errorlevel 1 goto :error
 set "STEP=Compilation Release"
 echo [7/8] Compilation Release...
+set "ASTERIVE_BUILD_START="
+for /f "delims=" %%T in ('powershell.exe -NoProfile -Command "[DateTime]::UtcNow.ToString('o')" 2^>nul') do set "ASTERIVE_BUILD_START=%%T"
 cargo build --release --bin asterive
-if errorlevel 1 goto :error
+if errorlevel 1 goto :cargo_error
 set "STEP=Lancement ASTERIVE"
 echo [8/8] Lancement ASTERIVE...
 cargo run --release --bin asterive
-if errorlevel 1 goto :error
+if errorlevel 1 goto :cargo_error
 exit /b 0
 
 :cancel
@@ -68,8 +70,17 @@ echo Installation annulee. Aucun lancement.
 pause
 exit /b 1
 
+:cargo_error
+set "RC=%ERRORLEVEL%"
+echo.
+echo [Diagnostic] Recherche de blocages Windows Code Integrity...
+powershell.exe -NoProfile -File "%~dp0scripts\diagnostic-windows.ps1"
+if errorlevel 1 echo Diagnostic automatique indisponible. Consultez le journal CodeIntegrity/Operational.
+goto :report_error
+
 :error
 set "RC=%ERRORLEVEL%"
+:report_error
 echo.
 echo ==========================================
 echo ECHEC : %STEP%

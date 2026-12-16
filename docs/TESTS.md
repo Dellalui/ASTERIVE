@@ -107,3 +107,5 @@ Recette à exécuter sous Windows : double-clic depuis un clone à jour puis ave
 Vérifier également que chaque échec indique son étape et son code de retour non nul, notamment lorsque Git ou Cargo manque. Recette Windows non exécutée ici.
 
 Recette supplémentaire : Cargo hors PATH mais présent dans .cargo/bin, Rust absent, MSVC absent, refus utilisateur, Winget absent et installation échouée. Vérifier la reprise après installation. Non exécutée sous Windows.
+
+Diagnostic Code Integrity : `powershell -NoProfile -File .\tests\diagnostic-windows.ps1` couvre neuf cas synthétiques (événements 3077/3033 pertinents, exécutable final, autre application/projet, événement ancien, mode audit, autre exécutable, absence d'événements). CI Windows dédiée. Recette réelle : compiler sur le poste bloqué, vérifier l'affichage du 3077 et de la politique, conserver le code Cargo, puis tester une erreur Cargo ordinaire et un journal inaccessible. Aucun changement de sécurité pour provoquer un blocage. Non exécuté localement.
