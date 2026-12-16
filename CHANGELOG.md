@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — onglets des panneaux
+
+- Retrait des menus de positionnement et des boutons « … » et « Options ». Les six zones restent accessibles par glisser-déposer.
+
 ## Non publié — ancrage des panneaux
 
 - Deux groupes par colonne et deux sous la scène, avec séparateurs réglables. Le bandeau supérieur refuse les panneaux. Les anciens onglets du haut passent en bas de la colonne droite lors de la lecture des dispositions v1 et v2.

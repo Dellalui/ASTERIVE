@@ -125,3 +125,7 @@ Le test `drag_bands_cover_both_sides_and_bottom` vérifie les six bandes, leur g
 Sous Windows et Linux, comparer `cargo run --release` et `cargo run --release -- --native-titlebar` sur le même écran. Répéter dix glissements rapides puis lents par la barre de titre. Distinguer le délai initial des à-coups pendant le trajet. Vérifier le double-clic, les bords, le retour du plein écran et le déplacement indépendant des panneaux. En cas de conflit, `--native-titlebar` est prioritaire. Consigner le système, le compositeur, la fréquence et les saccades observées.
 
 Avec le bandeau Asterive, comparer le lancement normal, `--vsync` et `--no-vsync`. Le lancement normal doit demander le même mode que `--no-vsync` sous Windows et `--vsync` sous Linux. Vérifier les déchirures éventuelles. En présence des deux options, la dernière prévaut. Comparer à taille et fréquence identiques. Le test unitaire contrôle la configuration demandée, sans mesurer la cadence du bureau ni garantir le mode effectif du pilote.
+
+## Actions des onglets
+
+Le test `tab_context_keeps_collapse_without_position_choices` ouvre le menu par clic droit sur Fichiers, vérifie l’absence des destinations et replie le groupe sans déplacer les panneaux. Vérifier également le passage entre fenêtre flottante et indépendante, puis le bouton Ré-ancrer sur Windows et Linux.

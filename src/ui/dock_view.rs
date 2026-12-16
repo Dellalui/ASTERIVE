@@ -139,7 +139,10 @@ impl Shell {
                                         Sense::click_and_drag()
                                     }),
                             )
-                            .on_hover_text(format!("{} — glisser pour déplacer", dock.title()));
+                            .on_hover_text(format!(
+                                "{} — glisser pour déplacer, clic droit pour les actions",
+                                dock.title()
+                            ));
                         if self.panels.reveal_tab == Some(dock) {
                             tab.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
                             self.panels.reveal_tab = None;
@@ -165,11 +168,8 @@ impl Shell {
                         {
                             self.panels.dragging = Some(DragSource::Tab(dock));
                         }
-                        tab.context_menu(|ui| self.dock_options(ui, dock, Some(zone)));
+                        tab.context_menu(|ui| self.dock_options(ui, dock, zone));
                     }
-                    ui.menu_button("...", |ui| self.dock_options(ui, active, Some(zone)))
-                        .response
-                        .on_hover_text("Ancrage, détachement, repli et fermeture");
                 });
             });
         if !self.panels.layout.collapsed[zone as usize] || self.panels.peek == Some(zone) {
@@ -180,17 +180,8 @@ impl Shell {
         }
     }
 
-    fn dock_options(&mut self, ui: &mut egui::Ui, dock: Dock, zone: Option<Zone>) {
+    fn dock_options(&mut self, ui: &mut egui::Ui, dock: Dock, zone: Zone) {
         ui.strong(dock.title());
-        for target in Zone::ALL {
-            if ui.button(format!("Ancrer : {}", target.title())).clicked() {
-                self.panels.layout.move_to(dock, Place::Docked(target));
-                self.panels.compact = None;
-                self.panels.peek = None;
-                ui.close();
-            }
-        }
-        ui.add_space(4.0);
         if ui.button("Fenêtre flottante").clicked() {
             self.panels.layout.move_to(dock, Place::Floating);
             self.panels.compact = Some(dock);
@@ -201,20 +192,18 @@ impl Shell {
             self.panels.compact = Some(dock);
             ui.close();
         }
-        if let Some(zone) = zone {
-            let collapsed = &mut self.panels.layout.collapsed[zone as usize];
-            if ui
-                .button(if *collapsed {
-                    "Épingler / développer"
-                } else {
-                    "Replier le groupe"
-                })
-                .clicked()
-            {
-                *collapsed = !*collapsed;
-                self.panels.peek = None;
-                ui.close();
-            }
+        let collapsed = &mut self.panels.layout.collapsed[zone as usize];
+        if ui
+            .button(if *collapsed {
+                "Épingler / développer"
+            } else {
+                "Replier le groupe"
+            })
+            .clicked()
+        {
+            *collapsed = !*collapsed;
+            self.panels.peek = None;
+            ui.close();
         }
         if ui.button("Fermer le panneau").clicked() {
             self.panels.layout.move_to(dock, Place::Hidden);
@@ -552,7 +541,15 @@ impl Shell {
                 self.panels.layout.move_to(dock, Place::Docked(home));
                 self.panels.compact = None;
             }
-            ui.menu_button("Options", |ui| self.dock_options(ui, dock, None));
+            let (label, destination) = if self.panels.layout.place(dock) == Place::Native {
+                ("Fenêtre flottante", Place::Floating)
+            } else {
+                ("Fenêtre indépendante", Place::Native)
+            };
+            if ui.button(label).clicked() {
+                self.panels.layout.move_to(dock, destination);
+                self.panels.compact = Some(dock);
+            }
         });
         ui.add_space(5.0);
     }

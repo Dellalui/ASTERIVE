@@ -1086,6 +1086,40 @@ mod tests {
     }
 
     #[test]
+    fn tab_context_keeps_collapse_without_position_choices() {
+        use ui::dock_layout::{Dock, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let pos = shell.panels.tab_rects[Dock::Files as usize]
+            .unwrap()
+            .center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let events = vec![egui::Event::PointerMoved(pos), button(true)];
+        let _ = menu_frame(&ctx, &mut shell, events);
+        let _ = menu_frame(&ctx, &mut shell, vec![button(false)]);
+        for _ in 0..6 {
+            let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        }
+        let output = menu_frame(&ctx, &mut shell, Vec::new());
+        let mut visible = Vec::new();
+        for shape in &output.shapes {
+            collect_visible_text(&shape.shape, shape.clip_rect, &mut visible);
+        }
+        assert!(!visible.iter().any(|text| text.starts_with("Ancrer :")));
+        let before = shell.panels.layout.places;
+        let _ = menu_click(&ctx, &mut shell, &output, "Replier le groupe");
+        assert!(shell.panels.layout.collapsed[Zone::LeftLower as usize]);
+        assert_eq!(shell.panels.layout.places, before);
+    }
+
+    #[test]
     fn actual_drag_reaches_six_bands_and_rejects_header() {
         use ui::dock_layout::{Dock, Place, Plan, Zone};
         let ctx = egui::Context::default();
