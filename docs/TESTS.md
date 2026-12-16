@@ -135,3 +135,7 @@ Le test `tab_context_keeps_collapse_without_position_choices` ouvre le menu par 
 Le contrôle de la carte « SCÈNE VIERGE » et l’échantillonnage fixe de son fond sont remplacés par la vérification de l’onglet Perspective et de pixels du cube, des deux axes et du fond. Les tests de maillage de l’ombre restent en place. Tester les repères à 10¹² m, la phase fractionnaire, la rotation autour du pivot et autour de l’œil et 10 000 transitions par caméra. Fermer puis rouvrir les vues et vérifier les cadrages.
 
 Sur Windows et Linux, essayer les gestes du README, la perte de focus, un glissement de panneau, le changement de taille, le zoom et la désactivation de la grille. Vérifier le retour par F. Les tests CPU de navigation ne mesurent pas la cadence GPU.
+
+### Régression du gel de la vue
+
+`drag_releases_and_next_frame_accepts_input` enchaîne deux glissements (droit puis milieu), vérifie le changement de pivot et sa stabilité après relâchement. Sur machine réelle, répéter les gestes, puis ouvrir un menu et fermer la fenêtre.

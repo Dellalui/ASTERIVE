@@ -81,11 +81,14 @@ impl World {
         }
         let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
         let c = &mut self.cameras[self.active];
-        let fly = self.active == 0
-            && response.is_pointer_button_down_on()
-            && ui.input(|i| i.pointer.secondary_down());
+        // Response::dragged_by reads the context. Never call it inside ui.input.
+        let hovered = response.hovered();
+        let dragging = response.dragged();
+        let held = response.is_pointer_button_down_on();
+        let secondary = ui.input(|i| i.pointer.secondary_down() && i.focused);
+        let fly = self.active == 0 && held && secondary;
         if enabled
-            && (response.hovered() || response.dragged() || fly)
+            && (hovered || dragging || fly)
             && !egui::Popup::is_any_open(ui.ctx())
         {
             let keyboard_free = !ui.ctx().wants_keyboard_input();
@@ -99,14 +102,14 @@ impl World {
                 }
                 let delta = input.pointer.delta();
                 let (x, y) = (delta.x as f64, delta.y as f64);
-                if response.hovered() {
+                if hovered {
                     c.zoom(input.smooth_scroll_delta.y as f64);
                 }
-                if response.dragged_by(PointerButton::Middle) {
+                if dragging && input.pointer.button_down(PointerButton::Middle) {
                     let scale = c.distance * 1.15470054 / rect.height() as f64;
                     c.translate(-x * scale, y * scale, 0.0);
                 } else if fly {
-                    if response.dragged_by(PointerButton::Secondary) {
+                    if dragging && input.pointer.button_down(PointerButton::Secondary) {
                         c.rotate(x, y, true);
                     }
                     let key = |k| input.key_down(k);
@@ -118,7 +121,7 @@ impl World {
                     let dt = input.stable_dt.min(0.1) as f64;
                     let step = speed * dt / (dx * dx + dy * dy + dz * dz).sqrt().max(1.0);
                     c.translate(dx * step, dy * step, dz * step);
-                } else if input.modifiers.alt && response.dragged_by(PointerButton::Primary) {
+                } else if input.modifiers.alt && dragging && input.pointer.primary_down() {
                     c.rotate(x, y, false);
                 }
             });
@@ -145,6 +148,43 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drag_releases_and_next_frame_accepts_input() {
+        let ctx = egui::Context::default();
+        let mut world = World::default();
+        let mut frame = |events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| world.draw(ui, true, true));
+            });
+            world.cameras[0]
+        };
+        let start = egui::pos2(350.0, 300.0);
+        let end = egui::pos2(410.0, 330.0);
+        for button in [PointerButton::Secondary, PointerButton::Middle] {
+            let click = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(vec![egui::Event::PointerMoved(start)]);
+            let before = frame(vec![click(start, true)]);
+            let after = frame(vec![egui::Event::PointerMoved(end)]);
+            assert_ne!(before.pivot, after.pivot);
+            frame(vec![click(end, false)]);
+            let idle = frame(vec![egui::Event::PointerMoved(start)]);
+            assert_eq!(idle.pivot, after.pivot);
+        }
+    }
 
     #[test]
     fn wheel_only_changes_the_hovered_world() {

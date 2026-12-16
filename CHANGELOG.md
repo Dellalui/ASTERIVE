@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — interactions 3D
+
+- Suppression des lectures imbriquées du contexte egui pendant les glissements de caméra. Le clic droit ne demande plus de rafraîchissement continu sans focus.
+
 ## Non publié — monde 3D
 
 - Cube unité, grille adaptative, caméras f64, navigation libre et quatre vues réouvrables. Le réglage existant de grille pilote le plan 3D.
