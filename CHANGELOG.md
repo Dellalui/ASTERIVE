@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié — dépôt sur les bords de l'éditeur
+
+- Cibles de dépôt étendues aux bords de la scène et de la fenêtre, y compris zones haut/bas vides ; onglet déplacé ramené dans la partie visible de sa barre.
+- Tests de géométrie et de gestes vers les cinq ancrages.
+
 ## Non publié — glisser-déposer des outils
 
 - Ordre des onglets modifiable et sauvegardé (lecture des dispositions v1 conservée), déplacement de groupes par poignée, cibles bleues et aperçu de dépôt, ré-ancrage des fenêtres flottantes internes.

@@ -455,6 +455,24 @@ impl Plan {
         }
         let margin = 65.0;
         if !area.contains(pos) {
+            // The caller handles releases outside the OS window separately.
+            // Reaching the header/footer is still a valid edge drop.
+            if pos.y < area.top() {
+                return Place::Docked(Zone::Top);
+            }
+            if pos.y > area.bottom() {
+                return Place::Docked(Zone::Bottom);
+            }
+            if pos.x < area.left() {
+                return Place::Docked(if pos.y < area.center().y {
+                    Zone::Left
+                } else {
+                    Zone::LeftLower
+                });
+            }
+            if pos.x > area.right() {
+                return Place::Docked(Zone::Right);
+            }
             return Place::Floating;
         }
         if pos.x < area.left() + margin {
@@ -476,24 +494,40 @@ impl Plan {
         Place::Floating
     }
 
-    /// Visible drop targets inside the scene, including empty dock zones.
+    /// Broad, disjoint edge bands in the visible scene. The preview and hit
+    /// testing share these exact rectangles, leaving the center for floating.
     pub(crate) fn drop_targets(&self) -> [(Zone, Rect); 5] {
         let s = self.scene;
-        let size = Vec2::new(72.0, 27.0);
+        let edge_x = (s.width() * 0.16).clamp(44.0, 100.0).min(s.width() * 0.25);
+        let edge_y = (s.height() * 0.16).clamp(32.0, 64.0).min(s.height() * 0.25);
+        let left = s.left() + edge_x;
+        let right = s.right() - edge_x;
+        let middle = s.center().y;
         [
             (
                 Zone::Left,
-                Pos2::new(s.left() + 42.0, s.top() + s.height() * 0.33),
+                Rect::from_min_max(s.min, Pos2::new(left, middle)),
             ),
             (
                 Zone::LeftLower,
-                Pos2::new(s.left() + 42.0, s.top() + s.height() * 0.67),
+                Rect::from_min_max(Pos2::new(s.left(), middle), Pos2::new(left, s.bottom())),
             ),
-            (Zone::Right, Pos2::new(s.right() - 42.0, s.center().y)),
-            (Zone::Top, Pos2::new(s.center().x, s.top() + 22.0)),
-            (Zone::Bottom, Pos2::new(s.center().x, s.bottom() - 22.0)),
+            (
+                Zone::Right,
+                Rect::from_min_max(Pos2::new(right, s.top()), s.max),
+            ),
+            (
+                Zone::Top,
+                Rect::from_min_max(Pos2::new(left, s.top()), Pos2::new(right, s.top() + edge_y)),
+            ),
+            (
+                Zone::Bottom,
+                Rect::from_min_max(
+                    Pos2::new(left, s.bottom() - edge_y),
+                    Pos2::new(right, s.bottom()),
+                ),
+            ),
         ]
-        .map(|(zone, center)| (zone, Rect::from_center_size(center, size).intersect(s)))
     }
 
     pub(crate) fn drag_target(&self, area: Rect, pos: Pos2) -> Place {
@@ -513,6 +547,7 @@ pub(crate) struct EditorPanels {
     pub(crate) dragging: Option<DragSource>,
     pub(crate) locked: bool,
     pub(crate) tab_rects: [Option<Rect>; 9],
+    pub(crate) reveal_tab: Option<Dock>,
     pub(crate) peek: Option<Zone>,
     pub(crate) rects: [Option<Rect>; 5],
 }
@@ -625,6 +660,14 @@ pub(crate) fn exercise_layout(count: usize) -> Result<usize, String> {
             .map(|z| layout.group(z).filter(|&p| p == dock).count())
             .sum::<usize>();
         let plan = layout.plan(area);
+        for (zone, rect) in plan.drop_targets() {
+            if !rect.is_positive()
+                || !plan.scene.contains_rect(rect)
+                || plan.drag_target(area, rect.center()) != Place::Docked(zone)
+            {
+                return Err(format!("Cible de dépôt invalide à la transition {i}"));
+            }
+        }
         if occurrences != matches!(layout.place(dock), Place::Docked(_)) as usize
             || !area.contains_rect(plan.scene)
             || plan.scene.width() < area.width() * 0.35
@@ -782,6 +825,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn drag_edge_bands_cover_empty_top_bottom_and_outer_window_edges() {
+        let mut layout = DockLayout::default();
+        layout.move_to(Dock::Console, Place::Hidden);
+        layout.move_to(Dock::Debug, Place::Hidden);
+        layout.move_to(Dock::Performance, Place::Hidden);
+        layout.move_to(Dock::Stress, Place::Hidden);
+        let area = Rect::from_min_size(Pos2::new(8.0, 96.0), Vec2::new(1440.0, 720.0));
+        let p = layout.plan(area);
+        assert!(p.zones[Zone::Top as usize].is_none());
+        assert!(p.zones[Zone::Bottom as usize].is_none());
+        let targets = p.drop_targets();
+        for (i, (zone, rect)) in targets.iter().enumerate() {
+            assert!(rect.is_positive());
+            assert!(p.scene.contains_rect(*rect));
+            for (_, other) in &targets[..i] {
+                assert!(!rect.intersect(*other).is_positive());
+            }
+            let inset = rect.shrink(2.0);
+            for point in [inset.center(), inset.left_top(), inset.right_bottom()] {
+                assert_eq!(p.drag_target(area, point), Place::Docked(*zone));
+            }
+        }
+        let x = p.scene.center().x;
+        assert_eq!(
+            p.drag_target(area, Pos2::new(x, area.top() - 10.0)),
+            Place::Docked(Zone::Top)
+        );
+        assert_eq!(
+            p.drag_target(area, Pos2::new(x, area.bottom() + 10.0)),
+            Place::Docked(Zone::Bottom)
+        );
+        assert_eq!(p.drag_target(area, p.scene.center()), Place::Floating);
     }
 
     #[test]

@@ -1028,6 +1028,64 @@ mod tests {
     }
 
     #[test]
+    fn actual_drag_reaches_all_five_edge_bands_and_window_header_footer() {
+        use ui::dock_layout::{Dock, Place, Plan, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        // Remove the bottom group first: both horizontal anchors start empty.
+        for dock in [Dock::Console, Dock::Debug, Dock::Performance, Dock::Stress] {
+            shell.panels.layout.move_to(dock, Place::Hidden);
+        }
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        for zone in [
+            Zone::Top,
+            Zone::Bottom,
+            Zone::Right,
+            Zone::Left,
+            Zone::LeftLower,
+        ] {
+            let start = shell.panels.tab_rects[Dock::Files as usize]
+                .unwrap()
+                .center();
+            let plan = Plan {
+                zones: shell.panels.rects,
+                scene: shell.layout.unwrap().workspace.expand(4.0),
+            };
+            let (_, target) = plan
+                .drop_targets()
+                .into_iter()
+                .find(|(candidate, _)| *candidate == zone)
+                .unwrap();
+            let _ = drag_tab(&ctx, &mut shell, start, target.center());
+            assert_eq!(shell.panels.layout.place(Dock::Files), Place::Docked(zone));
+            assert_eq!(shell.panels.layout.selected(zone), Some(Dock::Files));
+        }
+        let layout = shell.layout.unwrap();
+        let start = shell.panels.tab_rects[Dock::Files as usize]
+            .unwrap()
+            .center();
+        let top = Pos2::new(layout.workspace.center().x, layout.header.center().y);
+        let _ = drag_tab(&ctx, &mut shell, start, top);
+        assert_eq!(
+            shell.panels.layout.place(Dock::Files),
+            Place::Docked(Zone::Top)
+        );
+        let start = shell.panels.tab_rects[Dock::Files as usize]
+            .unwrap()
+            .center();
+        let bottom = Pos2::new(layout.workspace.center().x, ctx.content_rect().bottom() - 3.0);
+        let _ = drag_tab(&ctx, &mut shell, start, bottom);
+        assert_eq!(
+            shell.panels.layout.place(Dock::Files),
+            Place::Docked(Zone::Bottom)
+        );
+        assert_layout(shell.layout.unwrap(), ctx.content_rect());
+    }
+
+    #[test]
     fn locked_docking_does_not_move_tabs() {
         use ui::dock_layout::{Dock, Zone};
         let ctx = egui::Context::default();

@@ -141,6 +141,11 @@ impl Shell {
                                     }),
                             )
                             .on_hover_text(format!("{} — glisser pour déplacer", dock.title()));
+                        if self.panels.reveal_tab == Some(dock) {
+                            tab.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+                            self.panels.reveal_tab = None;
+                            ui.ctx().request_repaint();
+                        }
                         let visible = tab.rect.intersect(ui.clip_rect());
                         if visible.is_positive() {
                             self.panels.tab_rects[dock as usize] = Some(visible);
@@ -387,9 +392,9 @@ impl Shell {
                     rect,
                     4.0,
                     if selected {
-                        Color32::from_rgb(28, 121, 171)
+                        Color32::from_rgba_unmultiplied(28, 121, 171, 190)
                     } else {
-                        Color32::from_rgba_unmultiplied(20, 52, 73, 235)
+                        Color32::from_rgba_unmultiplied(20, 52, 73, 140)
                     },
                 );
                 ui.painter().rect_stroke(
@@ -430,6 +435,9 @@ impl Shell {
             }
             if released {
                 self.panels.layout.apply_drop(source, target, anchor);
+                if let Place::Docked(zone) = target {
+                    self.panels.reveal_tab = self.panels.layout.selected(zone);
+                }
                 self.panels.dragging = None;
                 self.panels.peek = None;
                 ui.ctx().request_repaint();
