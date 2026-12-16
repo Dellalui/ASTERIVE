@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — lanceur Windows
+
+- Mise à jour Git fast-forward avant compilation et lancement Release ; arrêt et pause sur erreur.
+
 ## Non publié — préférences à onglets
 
 - Interface, Éditeur et Aide, sans accordéon ; brouillon et actions partagés.

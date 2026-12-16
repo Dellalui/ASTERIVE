@@ -99,3 +99,7 @@ Recette manuelle Windows/Linux indispensable : déplacer les onglets vers chacun
 ### Préférences à onglets
 
 `preference_tabs_share_draft_and_keep_dialog_centered` utilise les vrais clics de la modale : modifie le thème dans Interface, passe à Éditeur, vérifie que le thème n'y est pas affiché et que la grille est accessible, modifie la grille, passe à Aide, modifie l'aide et vérifie que les trois valeurs restent dans le brouillon jusqu'à Appliquer. Contrôle du centrage et conservation de la modale. Le test d'ouverture depuis Apprendre passe désormais par Éditeur pour la grille et l'accès à l'aperçu. Le test des docks sélectionne Aperçu 3D, sans modification de l'identifiant Engine. Les 16 captures et les tests existants restent actifs. Recette : vérifier les trois onglets en clair/sombre et au zoom 80–125 %, le contraste du dock actif, le lien vers l'aperçu et les actions communes. Aucun profil de jeu ni rendu 3D n'est simulé.
+
+### Lanceur Windows
+
+Recette à exécuter sous Windows : double-clic depuis un clone à jour puis avec un commit distant disponible ; vérifier lancement Release depuis un chemin avec espaces. Tester Git/Cargo absents, réseau indisponible, divergence Git et erreur de compilation : arrêt avant lancement et console ouverte. Vérifier qu'aucun reset forcé n'est effectué. Recette non exécutée ici.
