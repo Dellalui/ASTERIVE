@@ -37,7 +37,32 @@ fn window_options(args: impl IntoIterator<Item = String>) -> eframe::NativeOptio
     options
 }
 
+#[cfg(windows)]
+fn instance_lock(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .share_mode(0)
+        .open(path)
+}
+
 fn main() -> eframe::Result {
+    #[cfg(windows)]
+    let _instance = {
+        let path = std::env::temp_dir().join("asterive-desktop.instance");
+        match instance_lock(&path) {
+            Ok(file) => file,
+            Err(error) if error.raw_os_error() == Some(32) => {
+                eprintln!("ASTERIVE est déjà ouvert. Aucun second démarrage.");
+                return Ok(());
+            }
+            Err(error) => {
+                eprintln!("Impossible de verrouiller le démarrage : {error}");
+                std::process::exit(1);
+            }
+        }
+    };
     let smoke = std::env::args().any(|arg| arg == "--smoke-ui");
     let base = window_options(std::env::args().skip(1));
     let custom_chrome = base.viewport.decorations == Some(false);
@@ -396,6 +421,19 @@ fn check_capture(image: &ColorImage, name: &str) {
 mod tests {
     use super::*;
     use egui::{Pos2, RawInput, Rect, Vec2};
+
+    #[cfg(windows)]
+    #[test]
+    fn exclusive_instance_releases_on_drop() {
+        let name = format!("asterive-{}.test-lock", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let first = instance_lock(&path).unwrap();
+        let other = instance_lock(&path).unwrap_err();
+        assert_eq!(other.raw_os_error(), Some(32));
+        drop(first);
+        drop(instance_lock(&path).unwrap());
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn titlebar_and_presentation_are_independent() {

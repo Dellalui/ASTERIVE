@@ -1,20 +1,33 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 title ASTERIVE - Diagnostic et lancement
+set "ENTERED="
+rem Handle 9 stays open until the whole launch returns. A stale file is harmless.
+(
+    call :launch 9>>"%~dp0asterive-settings.launch.lock"
+    if not defined ENTERED (
+        echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
+        exit /b 2
+    )
+    exit /b
+)
+
+:launch
+set "ENTERED=1"
 set "STEP=Acces au dossier du projet"
 echo [1/8] Dossier : "%~dp0"
 cd /d "%~dp0"
 if errorlevel 1 goto :error
 set "STEP=Verification de Git"
 echo [2/8] Recherche de Git...
-where git
+where.exe git.exe
 if errorlevel 1 goto :error
-git --version
+git.exe --version
 if errorlevel 1 goto :error
 set "STEP=Verification de Cargo"
 echo [3/8] Recherche de Cargo...
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
-where cargo
+where.exe cargo.exe
 if not errorlevel 1 goto :cargo_ready
 echo Cargo absent. Installation de Rust stable necessaire.
 choice /C ON /N /M "Installer Rust avec Winget ? [O/N] "
@@ -24,7 +37,7 @@ if errorlevel 1 goto :error
 winget install --id Rustlang.Rustup -e --accept-package-agreements --accept-source-agreements
 if errorlevel 1 goto :error
 :cargo_ready
-cargo --version
+cargo.exe --version
 if errorlevel 1 goto :error
 set "STEP=Verification des outils MSVC"
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -43,27 +56,28 @@ if errorlevel 1 goto :error
 :msvc_ready
 set "STEP=Verification du depot"
 echo [4/8] Etat du depot...
-git status --short --branch
+git.exe status --short --branch
 if errorlevel 1 goto :error
 set "STEP=Selection de main"
 echo [5/8] Selection de main...
-git switch main
-if errorlevel 1 goto :error
-set "STEP=Mise a jour Git"
-echo [6/8] Mise a jour Git...
-git pull --ff-only origin main
-if errorlevel 1 goto :error
-set "STEP=Compilation Release"
-echo [7/8] Compilation Release...
-set "ASTERIVE_BUILD_START="
-for /f "delims=" %%T in ('powershell.exe -NoProfile -Command "[DateTime]::UtcNow.ToString('o')" 2^>nul') do set "ASTERIVE_BUILD_START=%%T"
-cargo build --release --bin asterive
-if errorlevel 1 goto :cargo_error
-set "STEP=Lancement ASTERIVE"
-echo [8/8] Lancement ASTERIVE...
-cargo run --release --bin asterive
-if errorlevel 1 goto :cargo_error
-exit /b 0
+rem Parse the entire update and launch before Git can replace this batch file.
+(
+    git.exe switch main
+    if errorlevel 1 goto :error
+    set "STEP=Mise a jour Git"
+    echo [6/8] Mise a jour Git...
+    git.exe pull --ff-only origin main
+    if errorlevel 1 goto :error
+    set "STEP=Compilation et lancement Release"
+    echo [7/8] Compilation Release, deux taches maximum.
+    echo [8/8] Lancement unique apres compilation. Journal : asterive-launch.log
+    set "ASTERIVE_BUILD_START="
+    for /f "delims=" %%T in ('powershell.exe -NoProfile -Command "[DateTime]::UtcNow.ToString('o')" 2^>nul') do set "ASTERIVE_BUILD_START=%%T"
+    cargo.exe run --release --jobs 2 --bin asterive >"asterive-launch.log" 2>&1
+    if errorlevel 1 goto :cargo_error
+    if not errorlevel 0 goto :cargo_error
+    exit /b 0
+)
 
 :cancel
 echo Installation annulee. Aucun lancement.
@@ -73,6 +87,7 @@ exit /b 1
 :cargo_error
 set "RC=%ERRORLEVEL%"
 echo.
+type "asterive-launch.log"
 echo [Diagnostic] Recherche de blocages Windows Code Integrity...
 powershell.exe -NoProfile -File "%~dp0scripts\diagnostic-windows.ps1"
 if errorlevel 1 echo Diagnostic automatique indisponible. Consultez le journal CodeIntegrity/Operational.

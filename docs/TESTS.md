@@ -139,3 +139,7 @@ Sur Windows et Linux, essayer les gestes du README, la perte de focus, un glisse
 ### Régression du gel de la vue
 
 `drag_releases_and_next_frame_accepts_input` enchaîne deux glissements (droit puis milieu), vérifie le changement de pivot et sa stabilité après relâchement. Sur machine réelle, répéter les gestes, puis ouvrir un menu et fermer la fenêtre.
+
+## Démarrage Windows
+
+`tests/launcher.ps1` utilise des substituts Git et Cargo dans un répertoire temporaire, maintient un premier lancement actif, exige le refus du second, vérifie le journal puis le redémarrage. Le test Rust Windows vérifie le partage exclusif et la libération du fichier. La cause exacte des consoles signalées sur le poste utilisateur reste à confirmer.

@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — démarrage Windows
+
+- Protection contre les lancements concurrents du script et du moteur, compilation limitée à deux tâches et journal local de lancement.
+
 ## Non publié — interactions 3D
 
 - Suppression des lectures imbriquées du contexte egui pendant les glissements de caméra. Le clic droit ne demande plus de rafraîchissement continu sans focus.
