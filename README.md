@@ -69,3 +69,5 @@ Le premier build résout les dépendances et génère Cargo.lock ; le verrou doi
 ## Contribution et distribution
 
 Voir [AGENTS.md](AGENTS.md) avant toute intervention. Les modifications doivent être ciblées, testées et documentées. Aucune licence publique de redistribution n'a encore été choisie : ne pas considérer Asterive comme open source tant que cette décision n'est pas prise. Les ressources et dépendances ajoutées doivent faire l'objet d'un contrôle de licence.
+
+Le lanceur recherche également Cargo dans le dossier utilisateur standard et propose, avec confirmation, l'installation de Rust et des outils MSVC via Winget si absents. Une connexion Internet et éventuellement une élévation de privilèges sont nécessaires.

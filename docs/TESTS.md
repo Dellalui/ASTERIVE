@@ -105,3 +105,5 @@ Recette manuelle Windows/Linux indispensable : déplacer les onglets vers chacun
 Recette à exécuter sous Windows : double-clic depuis un clone à jour puis avec un commit distant disponible ; vérifier lancement Release depuis un chemin avec espaces. Tester Git/Cargo absents, réseau indisponible, divergence Git et erreur de compilation : arrêt avant lancement et console ouverte. Vérifier qu'aucun reset forcé n'est effectué. Recette non exécutée ici.
 
 Vérifier également que chaque échec indique son étape et son code de retour non nul, notamment lorsque Git ou Cargo manque. Recette Windows non exécutée ici.
+
+Recette supplémentaire : Cargo hors PATH mais présent dans .cargo/bin, Rust absent, MSVC absent, refus utilisateur, Winget absent et installation échouée. Vérifier la reprise après installation. Non exécutée sous Windows.

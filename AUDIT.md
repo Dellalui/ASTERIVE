@@ -145,3 +145,5 @@ LANCER.cmd existant actualisé : répertoire du script, contrôle Git/Cargo, bra
 ### Diagnostic du lanceur
 
 Huit étapes explicites, sorties Git/Cargo visibles, code de retour conservé, dossier courant et étape fautive affichés. Extensions CMD activées explicitement. Exécution Windows non testée.
+
+Le lanceur propose l'installation des prérequis manquants via Winget avec confirmation ; détection MSVC par vswhere ou cl. Validation Windows non exécutée. Le script est stocké en LF pour éviter les blobs CRLF non normalisés.
