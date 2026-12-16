@@ -30,7 +30,8 @@ echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
 set "RESULT=2"
 
 :cleanup
-del /q "%~f0" & rd "%WORK%" & exit /b %RESULT%
+rem Close the batch context before deleting its file. Paths are expanded first.
+(goto) 2>nul & del /q "%~f0" & rd "%WORK%" & "%ComSpec%" /d /c exit %RESULT%
 
 :launch
 set "ENTERED=1"
