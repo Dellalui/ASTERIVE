@@ -386,8 +386,8 @@ impl DockLayout {
             if !present(upper) && !present(lower) {
                 continue;
             }
-            let expanded = (present(upper) && !collapsed(upper))
-                || (present(lower) && !collapsed(lower));
+            let expanded =
+                (present(upper) && !collapsed(upper)) || (present(lower) && !collapsed(lower));
             let w = if expanded {
                 self.sizes[upper as usize].clamp(min_width, (area.width() * 0.32).max(min_width))
             } else {
@@ -424,8 +424,8 @@ impl DockLayout {
         let left = Zone::Bottom;
         let right = Zone::BottomRight;
         if present(left) || present(right) {
-            let expanded = (present(left) && !collapsed(left))
-                || (present(right) && !collapsed(right));
+            let expanded =
+                (present(left) && !collapsed(left)) || (present(right) && !collapsed(right));
             let h = if expanded {
                 self.sizes[left as usize].clamp(120.0, (area.height() * 0.29).max(120.0))
             } else {
