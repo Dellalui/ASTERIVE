@@ -141,3 +141,7 @@ Un test d'interaction supplémentaire contrôle les trois onglets, la visibilit�
 ## Lanceur Windows avec mise à jour Git
 
 LANCER.cmd existant actualisé : répertoire du script, contrôle Git/Cargo, branche main, pull --ff-only, cargo run --release --bin asterive, arrêt sur erreur et pause. Aucun changement du moteur ni dépendance. Exécution Windows non vérifiée dans cet environnement.
+
+### Diagnostic du lanceur
+
+Huit étapes explicites, sorties Git/Cargo visibles, code de retour conservé, dossier courant et étape fautive affichés. Extensions CMD activées explicitement. Exécution Windows non testée.

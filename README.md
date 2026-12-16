@@ -54,7 +54,7 @@ La barre de titre personnalisée contient réduire, agrandir/restaurer et fermer
 
 Installer Rust stable (au minimum Rust 1.88), puis ouvrir un terminal à la racine du dépôt. Sous Windows, utiliser la chaîne MSVC avec les outils de compilation Visual Studio.
 
-Sous Windows, double-cliquer sur `LANCER.cmd` à la racine du dépôt : il sélectionne main, effectue un pull fast-forward uniquement, puis compile et lance ASTERIVE en Release. En cas d'échec, il conserve la console ouverte. Git et Cargo doivent être disponibles dans PATH. Aucun reset forcé.
+Sous Windows, double-cliquer sur `LANCER.cmd` à la racine du dépôt : il sélectionne main, effectue un pull fast-forward uniquement, puis compile et lance ASTERIVE en Release. En cas d'échec, il affiche l'étape, le code de retour et le dossier courant, puis conserve la console ouverte. Les chemins et versions de Git et Cargo sont affichés. Git et Cargo doivent être disponibles dans PATH. Aucun reset forcé.
 
 ```sh
 cargo build --release

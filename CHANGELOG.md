@@ -1,5 +1,7 @@
 # Journal des modifications
 
+- Lanceur Windows : diagnostic détaillé par étape et code de retour.
+
 ## Non publié — lanceur Windows
 
 - Mise à jour Git fast-forward avant compilation et lancement Release ; arrêt et pause sur erreur.
