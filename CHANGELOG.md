@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — monde 3D
+
+- Cube unité, grille adaptative, caméras f64, navigation libre et quatre vues réouvrables. Le réglage existant de grille pilote le plan 3D.
+
 ## Non publié — onglets des panneaux
 
 - Retrait des menus de positionnement et des boutons « … » et « Options ». Les six zones restent accessibles par glisser-déposer.

@@ -2,9 +2,25 @@
 
 **Moteur graphique 3D natif, modulaire et multiplateforme, écrit en Rust.**
 
-> Statut : V0.1.0-dev, première interface native. Le renderer 3D, les projets et les mesures moteur restent EN DEV.
+> Statut : V0.1.0-dev, première interface native. Première vue 3D interactive. Le rendu de maillages génériques, les projets et les mesures moteur restent EN DEV.
 
 Asterive est un nouveau projet indépendant de Brume. Son premier objectif est de construire un socle de rendu temps réel fiable et configurable, avant d'ajouter progressivement les fonctionnalités d'un moteur de jeu généraliste.
+
+## Monde 3D
+
+Le cube mesure 1 m de côté et son centre est à l’origine. La grille de référence passe par son centre et reste derrière le cube. Le pas initial vaut 1 m. La molette fait varier la distance et le pas suit par puissances de dix. Les axes X, Y, Z sont respectivement rouge, vert et bleu. Le repère affiche les coordonnées de la caméra en mètres.
+
+| Geste dans la vue | Action |
+|---|---|
+| Clic droit maintenu + souris | Regarder autour de soi en perspective |
+| Clic droit + ZQSD ou WASD | Avancer, reculer et se déplacer latéralement |
+| Clic droit + E ou C, Maj | Monter ou descendre selon la caméra, accélérer avec Maj |
+| Alt + bouton gauche | Orbiter autour du pivot en perspective |
+| Bouton du milieu | Déplacer le cadre |
+| Molette | Zoomer ou dézoomer |
+| F | Revenir au cadrage initial de la vue |
+
+Les onglets Perspective, Dessus, Face et Droite montrent le même monde. Les trois derniers utilisent une projection orthographique. Fermer avec × et rouvrir avec +. Une vue reste toujours ouverte. Les cadrages sont conservés jusqu’à la fermeture de l’application. La grille se masque depuis les réglages. Le bandeau principal ne reçoit toujours aucun panneau.
 
 ## Interface actuelle
 

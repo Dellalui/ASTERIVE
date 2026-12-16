@@ -1,6 +1,6 @@
 # Roadmap
 
-Les étapes moteur 3D restent à faire ; l'interface native initiale est codée. Les cases ne sont cochées qu'avec preuves et liens vers les résultats de validation.
+Première vue 3D intégrée avec caméra libre, vues orthographiques, cube et grille analytique. Reste à valider sur matériel physique et à généraliser aux maillages. Les cases ne sont cochées qu'avec preuves et liens vers les résultats de validation.
 
 | ID | Priorité | Étape | Critère de sortie |
 |---|---|---|---|

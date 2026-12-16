@@ -24,7 +24,13 @@ impl Camera {
             2 => (0.0, 0.0),
             _ => (FRAC_PI_2, 0.0),
         };
-        Self { pivot: [0.0; 3], distance: 6.0, yaw, pitch, view }
+        Self {
+            pivot: [0.0; 3],
+            distance: 6.0,
+            yaw,
+            pitch,
+            view,
+        }
     }
 
     pub fn basis(self) -> [V; 3] {
@@ -38,7 +44,9 @@ impl Camera {
     }
 
     pub fn rotate(&mut self, dx: f64, dy: f64, fly: bool) {
-        if self.view != 0 { return; }
+        if self.view != 0 {
+            return;
+        }
         let eye = self.eye();
         self.yaw = (self.yaw - dx * 0.005).rem_euclid(std::f64::consts::TAU);
         let limit = FRAC_PI_2 - 0.001;
@@ -55,7 +63,9 @@ impl Camera {
 
     pub fn zoom(&mut self, amount: f64) {
         let next = (self.distance * (-amount * 0.003).exp()).clamp(0.01, 1.0e12);
-        if next.is_finite() { self.distance = next; }
+        if next.is_finite() {
+            self.distance = next;
+        }
     }
 
     pub fn step(self) -> f64 {
@@ -116,7 +126,12 @@ mod tests {
                 c.zoom(if i % 200 < 100 { 150.0 } else { -150.0 });
                 c.rotate(2.0, -1.0, i % 2 == 0);
                 c.translate(0.1, -0.2, 0.3);
-                assert!(c.uniforms(1.6, true).iter().flatten().all(|v| v.is_finite()));
+                assert!(
+                    c.uniforms(1.6, true)
+                        .iter()
+                        .flatten()
+                        .all(|v| v.is_finite())
+                );
             }
         }
     }

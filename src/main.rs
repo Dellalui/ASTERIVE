@@ -342,7 +342,10 @@ fn check_editor_depth(
             dark += usize::from(rgb_sum(c) < 60);
         }
     }
-    assert!(red > 20 && blue > 20 && dark > 1000, "Grid: {red} {blue} {dark}");
+    assert!(
+        red > 20 && blue > 20 && dark > 1000,
+        "Grid: {red} {blue} {dark}"
+    );
     println!("ASTERIVE_EDITOR_DEPTH_OK panels={colors:?} cube={center:?}");
 }
 

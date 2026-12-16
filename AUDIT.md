@@ -165,3 +165,7 @@ Le premier contrôle documentaire du commit 66d3daf est réussi ; cinq blocs de 
 ## Correction du dépôt vers les bords
 
 Retour utilisateur : glisser-déposer non fonctionnel sur les côtés, notamment haut/bas. Le hit-test historique est étroit et renvoie Floating hors du rectangle de l'éditeur, même lorsque le curseur atteint le bandeau ou le pied de fenêtre. Remplacement des petits marqueurs par de grandes bandes de dépôt disjointes et partagées entre hit-test et dessin. Un onglet déplacé dans une barre débordante est révélé automatiquement. Les cinq zones existantes sont conservées, ainsi que l'ordre et le format de disposition. Deux tests supplémentaires : géométrie des bandes y compris haut/bas vides, et gestes souris successifs vers les cinq zones et les bords supérieur/inférieur de fenêtre. Les cinq charges de stress contrôlent également chaque cible à chaque transition. Aucun nouveau format de sauvegarde ni modification du moteur. CI de 3431280 réussie ; nouvelle CI nécessaire, pas de compilation locale ni de recette sur le poste utilisateur.
+
+## Première scène analytique
+
+Le cube et la grille remplacent la carte centrale. Contrôles sur matériel Windows et Linux, coût GPU, consommation mémoire et sessions longues à mesurer. La validation Vulkan logiciel ne suffit pas pour conclure sur la fluidité.

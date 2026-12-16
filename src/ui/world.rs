@@ -1,5 +1,8 @@
 use super::{camera::Camera, gpu};
-use eframe::{egui::{self, Key, PointerButton, Sense}, egui_wgpu};
+use eframe::{
+    egui::{self, Key, PointerButton, Sense},
+    egui_wgpu,
+};
 
 const NAMES: [&str; 4] = ["Perspective", "Dessus", "Face", "Droite"];
 
@@ -24,7 +27,9 @@ impl World {
         if self.open[i] {
             if let Some(other) = (0..4).find(|&j| j != i && self.open[j]) {
                 self.open[i] = false;
-                if self.active == i { self.active = other; }
+                if self.active == i {
+                    self.active = other;
+                }
             }
         } else {
             self.open[i] = true;
@@ -45,36 +50,49 @@ impl World {
             if ui.button("F").on_hover_text("Recadrer le cube").clicked() {
                 self.cameras[self.active] = Camera::new(self.active);
             }
-            egui::ScrollArea::horizontal().id_salt("views").show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 3.0;
-                    for (i, label) in NAMES.iter().enumerate() {
-                        if !self.open[i] { continue; }
-                        if ui.selectable_label(i == self.active, *label).clicked() {
-                            self.active = i;
+            egui::ScrollArea::horizontal()
+                .id_salt("views")
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 3.0;
+                        for (i, label) in NAMES.iter().enumerate() {
+                            if !self.open[i] {
+                                continue;
+                            }
+                            if ui.selectable_label(i == self.active, *label).clicked() {
+                                self.active = i;
+                            }
+                            if self.open.iter().filter(|v| **v).count() > 1
+                                && ui.small_button("×").clicked()
+                            {
+                                self.toggle(i);
+                            }
                         }
-                        if self.open.iter().filter(|v| **v).count() > 1 && ui.small_button("×").clicked() {
-                            self.toggle(i);
-                        }
-                    }
+                    });
                 });
-            });
         });
     }
 
     pub fn draw(&mut self, ui: &mut egui::Ui, grid: bool, enabled: bool) {
         ui.add_enabled_ui(enabled, |ui| self.tabs(ui));
         let size = ui.available_size();
-        if size.x < 2.0 || size.y < 2.0 { return; }
+        if size.x < 2.0 || size.y < 2.0 {
+            return;
+        }
         let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
         let c = &mut self.cameras[self.active];
-        let fly = self.active == 0 && response.is_pointer_button_down_on()
+        let fly = self.active == 0
+            && response.is_pointer_button_down_on()
             && ui.input(|i| i.pointer.secondary_down());
-        if enabled && (response.hovered() || response.dragged() || fly)
-            && !egui::Popup::is_any_open(ui.ctx()) {
+        if enabled
+            && (response.hovered() || response.dragged() || fly)
+            && !egui::Popup::is_any_open(ui.ctx())
+        {
             let keyboard_free = !ui.ctx().wants_keyboard_input();
             ui.input(|input| {
-                if !input.focused { return; }
+                if !input.focused {
+                    return;
+                }
                 if input.key_pressed(Key::F) && keyboard_free {
                     *c = Camera::new(self.active);
                     return;
@@ -100,12 +118,13 @@ impl World {
                     let dt = input.stable_dt.min(0.1) as f64;
                     let step = speed * dt / (dx * dx + dy * dy + dz * dz).sqrt().max(1.0);
                     c.translate(dx * step, dy * step, dz * step);
-
                 } else if input.modifiers.alt && response.dragged_by(PointerButton::Primary) {
                     c.rotate(x, y, false);
                 }
             });
-            if fly { ui.ctx().request_repaint(); }
+            if fly {
+                ui.ctx().request_repaint();
+            }
         }
         let painter = ui.painter_at(rect);
         let frame = gpu::Frame(c.uniforms(rect.aspect_ratio(), grid));
@@ -126,6 +145,36 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheel_only_changes_the_hovered_world() {
+        let ctx = egui::Context::default();
+        let mut world = World::default();
+        let mut frame = |scroll: f32, enabled: bool| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                events: vec![
+                    egui::Event::PointerMoved(egui::pos2(350.0, 300.0)),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, scroll),
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| world.draw(ui, true, enabled));
+            });
+            world.cameras[0].distance
+        };
+        let initial = frame(0.0, true);
+        assert_eq!(frame(100.0, false), initial);
+        assert!(frame(100.0, true) < initial);
+    }
 
     #[test]
     fn closing_views_keeps_one_and_restores_camera() {

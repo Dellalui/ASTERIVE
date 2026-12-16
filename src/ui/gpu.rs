@@ -50,7 +50,11 @@ pub fn install(state: &egui_wgpu::RenderState) {
             resource: buffer.as_entire_binding(),
         }],
     });
-    state.renderer.write().callback_resources.insert(Resources { pipeline, buffer, group });
+    state.renderer.write().callback_resources.insert(Resources {
+        pipeline,
+        buffer,
+        group,
+    });
 }
 
 impl egui_wgpu::CallbackTrait for Frame {
@@ -64,7 +68,8 @@ impl egui_wgpu::CallbackTrait for Frame {
     ) -> Vec<CommandBuffer> {
         if let Some(scene) = resources.get::<Resources>() {
             let mut bytes = [0; 96];
-            for (dst, value) in bytes.chunks_exact_mut(4).zip(self.0.iter().flatten()) {
+            let (words, _) = bytes.as_chunks_mut::<4>();
+            for (dst, value) in words.iter_mut().zip(self.0.iter().flatten()) {
                 dst.copy_from_slice(&value.to_le_bytes());
             }
             queue.write_buffer(&scene.buffer, 0, &bytes);

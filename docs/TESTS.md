@@ -129,3 +129,9 @@ Avec le bandeau Asterive, comparer le lancement normal, `--vsync` et `--no-vsync
 ## Actions des onglets
 
 Le test `tab_context_keeps_collapse_without_position_choices` ouvre le menu par clic droit sur Fichiers, vérifie l’absence des destinations et replie le groupe sans déplacer les panneaux. Vérifier également le passage entre fenêtre flottante et indépendante, puis le bouton Ré-ancrer sur Windows et Linux.
+
+## Vue 3D
+
+Le contrôle de la carte « SCÈNE VIERGE » et l’échantillonnage fixe de son fond sont remplacés par la vérification de l’onglet Perspective et de pixels du cube, des deux axes et du fond. Les tests de maillage de l’ombre restent en place. Tester les repères à 10¹² m, la phase fractionnaire, la rotation autour du pivot et autour de l’œil et 10 000 transitions par caméra. Fermer puis rouvrir les vues et vérifier les cadrages.
+
+Sur Windows et Linux, essayer les gestes du README, la perte de focus, un glissement de panneau, le changement de taille, le zoom et la désactivation de la grille. Vérifier le retour par F. Les tests CPU de navigation ne mesurent pas la cadence GPU.

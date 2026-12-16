@@ -70,8 +70,8 @@ fn lines(p: vec2f, pixel: vec2f) -> f32 {
     let hi = max(a, b);
     let entry = max(lo.x, max(lo.y, lo.z));
     let exit_t = min(hi.x, min(hi.y, hi.z));
-    if exit_t >= max(entry, 0.00001) {
-        let hit = abs(eye + ray * select(entry, exit_t, entry < 0.00001));
+    if exit_t >= entry && entry >= 0.00001 {
+        let hit = abs(eye + ray * entry);
         let side = max(hit.x, max(hit.y, hit.z));
         let light = select(select(0.56, 0.76, hit.z == side), 1.0, hit.y == side);
         color = vec3f(0.82, 0.87, 0.94) * light;
