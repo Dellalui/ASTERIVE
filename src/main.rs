@@ -15,10 +15,12 @@ use ui::Shell;
 
 fn window_options(args: impl IntoIterator<Item = String>) -> eframe::NativeOptions {
     let mut native = false;
-    let mut no_vsync = false;
+    // Windows desktop drag was smoother with AutoNoVsync on the reported setup.
+    let mut no_vsync = cfg!(target_os = "windows");
     for arg in args {
         match arg.as_str() {
             "--native-titlebar" => native = true,
+            "--vsync" => no_vsync = false,
             "--no-vsync" => no_vsync = true,
             _ => {}
         }
@@ -390,7 +392,13 @@ mod tests {
         let options = |args: &[&str]| window_options(args.iter().map(|s| s.to_string()));
         let normal = options(&[]);
         assert_eq!(normal.viewport.decorations, Some(false));
-        assert!(normal.vsync);
+        assert_eq!(normal.vsync, !cfg!(target_os = "windows"));
+        let synced = options(&["--vsync"]);
+        assert!(synced.vsync);
+        let default_mode = eframe::NativeOptions::default().wgpu_options.present_mode;
+        assert_eq!(synced.wgpu_options.present_mode, default_mode);
+        assert!(options(&["--no-vsync", "--vsync"]).vsync);
+        assert!(!options(&["--vsync", "--no-vsync"]).vsync);
         let fast = options(&["--no-vsync"]);
         assert_eq!(fast.viewport.decorations, Some(false));
         assert!(!fast.vsync);
@@ -398,13 +406,20 @@ mod tests {
             fast.wgpu_options.present_mode,
             wgpu::PresentMode::AutoNoVsync
         );
+        let expected = if cfg!(target_os = "windows") {
+            wgpu::PresentMode::AutoNoVsync
+        } else {
+            default_mode
+        };
+        assert_eq!(normal.wgpu_options.present_mode, expected);
         for args in [
             ["--native-titlebar", "--custom-titlebar"],
             ["--custom-titlebar", "--native-titlebar"],
         ] {
             let native = options(&args);
             assert_eq!(native.viewport.decorations, Some(true));
-            assert!(native.vsync);
+            assert_eq!(native.vsync, normal.vsync);
+            assert_eq!(native.wgpu_options.present_mode, expected);
         }
     }
 

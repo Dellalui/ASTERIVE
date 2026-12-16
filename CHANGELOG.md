@@ -2,6 +2,8 @@
 
 ## Non publié — fenêtre principale
 
+- Sous Windows, le lancement normal reprend le mode `--no-vsync` validé sur le poste signalé. `--vsync` rétablit le réglage précédent. Linux reste inchangé.
+
 - Retour au bandeau Asterive par défaut. Le passage aux décorations système n’a pas résolu les saccades signalées sous Windows. Ajout de `--no-vsync` pour isoler la présentation GPU.
 
 ## Non publié — dépôt sur les bords de l'éditeur
