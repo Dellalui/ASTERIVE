@@ -1,5 +1,5 @@
 //! One renderer for docked, embedded floating and native tool windows.
-use super::dock_layout::{Dock, Place, Plan, Zone};
+use super::dock_layout::{Dock, DragSource, Place, Plan, Zone};
 use super::{Shell, diagrams, editor_panels, theme};
 use eframe::egui::{self, Color32, CursorIcon, Id, Pos2, Rect, ScrollArea, Sense, Stroke, Vec2};
 
@@ -45,6 +45,7 @@ impl Shell {
             }
         };
         self.panels.rects = plan.zones;
+        self.panels.tab_rects = [None; 9];
         let scene_rect = plan.scene.shrink(4.0);
         let mut scene = ui.new_child(
             egui::UiBuilder::new()
@@ -60,7 +61,9 @@ impl Shell {
                     self.dock_group(ui, zone, rect);
                 }
             }
-            self.resize_docks(ui, area, &plan);
+            if !self.panels.locked {
+                self.resize_docks(ui, area, &plan);
+            }
             self.finish_dock_drag(ui, area, &plan);
         } else {
             self.panels.dragging = None;
@@ -104,6 +107,20 @@ impl Shell {
             .auto_shrink([false, true])
             .show(&mut child, |ui| {
                 ui.horizontal(|ui| {
+                    let grip = ui
+                        .add_enabled(
+                            !self.panels.locked,
+                            egui::Button::new("::")
+                                .frame_when_inactive(false)
+                                .sense(Sense::drag()),
+                        )
+                        .on_hover_text("Glisser le groupe entier vers une zone d'ancrage");
+                    if grip.hovered() && !self.panels.locked {
+                        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+                    }
+                    if grip.drag_started_by(egui::PointerButton::Primary) && !self.panels.locked {
+                        self.panels.dragging = Some(DragSource::Group(zone));
+                    }
                     for dock in members {
                         // A selected tab must remain readable on the blue fill.
                         let title = egui::RichText::new(dock.tab());
@@ -117,9 +134,20 @@ impl Shell {
                                 egui::Button::new(title)
                                     .selected(active == dock)
                                     .frame_when_inactive(false)
-                                    .sense(Sense::click_and_drag()),
+                                    .sense(if self.panels.locked {
+                                        Sense::click()
+                                    } else {
+                                        Sense::click_and_drag()
+                                    }),
                             )
-                            .on_hover_text(dock.title());
+                            .on_hover_text(format!("{} — glisser pour déplacer", dock.title()));
+                        let visible = tab.rect.intersect(ui.clip_rect());
+                        if visible.is_positive() {
+                            self.panels.tab_rects[dock as usize] = Some(visible);
+                        }
+                        if tab.hovered() && !self.panels.locked {
+                            ui.ctx().set_cursor_icon(CursorIcon::Grab);
+                        }
                         if tab.clicked() {
                             if self.panels.layout.collapsed[zone as usize] {
                                 self.panels.layout.active[zone as usize] = dock;
@@ -129,8 +157,9 @@ impl Shell {
                                 self.panels.layout.open(dock);
                             }
                         }
-                        if tab.drag_started_by(egui::PointerButton::Primary) {
-                            self.panels.dragging = Some(dock);
+                        if tab.drag_started_by(egui::PointerButton::Primary) && !self.panels.locked
+                        {
+                            self.panels.dragging = Some(DragSource::Tab(dock));
                         }
                         tab.context_menu(|ui| self.dock_options(ui, dock, Some(zone)));
                     }
@@ -292,7 +321,7 @@ impl Shell {
     }
 
     fn finish_dock_drag(&mut self, ui: &egui::Ui, area: Rect, plan: &Plan) {
-        let Some(dock) = self.panels.dragging else {
+        let Some(source) = self.panels.dragging else {
             return;
         };
         let (pos, released, down, escape) = ui.input(|input| {
@@ -303,39 +332,103 @@ impl Shell {
                 input.key_pressed(egui::Key::Escape),
             )
         });
-        if escape {
+        if escape || self.panels.locked || self.settings_open {
             self.panels.dragging = None;
             return;
         }
         if let Some(pos) = pos {
-            let target = plan.target(area, pos);
+            let target = if !ui.ctx().content_rect().contains(pos) {
+                Place::Native
+            } else {
+                plan.drag_target(area, pos)
+            };
+            let anchor = if let (DragSource::Tab(_), Place::Docked(zone)) = (source, target) {
+                self.panels.layout.group(zone).find_map(|dock| {
+                    let rect = self.panels.tab_rects[dock as usize]?;
+                    rect.contains(pos).then_some((dock, pos.x >= rect.center().x))
+                })
+            } else {
+                None
+            };
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            // Preview the exact layout after a drop rather than an arbitrary
+            // strip; the saved layout remains untouched until release.
             if let Place::Docked(zone) = target {
-                let rect = plan.preview(area, zone).intersect(area);
+                let mut projected = self.panels.layout.clone();
+                projected.apply_drop(source, target, anchor);
+                if let Some(rect) = projected.plan(area).zones[zone as usize] {
+                    let rect = rect.intersect(area);
+                    ui.painter().rect_filled(
+                        rect,
+                        5.0,
+                        Color32::from_rgba_unmultiplied(44, 166, 220, 48),
+                    );
+                    ui.painter().rect_stroke(
+                        rect,
+                        5.0,
+                        Stroke::new(1.5_f32, theme::ACCENT),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                if let Some((dock, after)) = anchor
+                    && let Some(rect) = self.panels.tab_rects[dock as usize]
+                {
+                    let x = if after { rect.right() } else { rect.left() };
+                    ui.painter().line_segment(
+                        [Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())],
+                        Stroke::new(3.0_f32, theme::ACCENT),
+                    );
+                }
+            }
+            for (zone, rect) in plan.drop_targets() {
+                let selected = target == Place::Docked(zone);
                 ui.painter().rect_filled(
                     rect,
-                    5.0,
-                    Color32::from_rgba_unmultiplied(44, 166, 220, 48),
+                    4.0,
+                    if selected {
+                        Color32::from_rgb(28, 121, 171)
+                    } else {
+                        Color32::from_rgba_unmultiplied(20, 52, 73, 235)
+                    },
                 );
                 ui.painter().rect_stroke(
                     rect,
-                    5.0,
-                    Stroke::new(1.5_f32, theme::ACCENT),
+                    4.0,
+                    Stroke::new(1.0_f32, theme::ACCENT),
                     egui::StrokeKind::Inside,
                 );
-            } else if area.contains(pos) {
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    match zone {
+                        Zone::Left => "G. haute",
+                        Zone::LeftLower => "G. basse",
+                        Zone::Right => "Droite",
+                        Zone::Top => "Haut",
+                        Zone::Bottom => "Bas",
+                    },
+                    egui::FontId::proportional(12.0),
+                    Color32::WHITE,
+                );
+            }
+            if area.contains(pos) && target == Place::Floating {
+                let text = match source {
+                    DragSource::Tab(_) => "Détacher",
+                    DragSource::Group(_) => "Choisir un ancrage",
+                };
                 let r = Rect::from_center_size(pos, Vec2::new(140.0, 34.0)).intersect(area);
                 ui.painter()
                     .rect_filled(r, 5.0, Color32::from_rgba_unmultiplied(26, 64, 87, 220));
                 ui.painter().text(
                     r.center(),
                     egui::Align2::CENTER_CENTER,
-                    "Détacher",
+                    text,
                     egui::FontId::proportional(13.0),
                     Color32::WHITE,
                 );
             }
             if released {
-                self.panels.layout.move_to(dock, target);
+                self.panels.layout.apply_drop(source, target, anchor);
                 self.panels.dragging = None;
                 self.panels.peek = None;
                 ui.ctx().request_repaint();
@@ -383,7 +476,7 @@ impl Shell {
                                     if self.settings_open {
                                         ui.disable();
                                     }
-                                    self.floating_toolbar(ui, dock);
+                                    self.floating_toolbar(ui, dock, false);
                                     self.dock_body(ui, dock);
                                 },
                             );
@@ -396,8 +489,19 @@ impl Shell {
         }
     }
 
-    fn floating_toolbar(&mut self, ui: &mut egui::Ui, dock: Dock) {
+    fn floating_toolbar(&mut self, ui: &mut egui::Ui, dock: Dock, can_drag: bool) {
         ui.horizontal_wrapped(|ui| {
+            if can_drag && !self.panels.locked {
+                let grip = ui
+                    .add(egui::Button::new(":: Glisser").sense(Sense::drag()))
+                    .on_hover_text("Glisser vers une zone pour ré-ancrer");
+                if grip.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::Grab);
+                }
+                if grip.drag_started_by(egui::PointerButton::Primary) {
+                    self.panels.dragging = Some(DragSource::Tab(dock));
+                }
+            }
             if ui.button("Ré-ancrer").clicked() {
                 let home = self.panels.layout.home[dock as usize];
                 self.panels.layout.move_to(dock, Place::Docked(home));
@@ -414,10 +518,11 @@ impl Shell {
             .id(Id::new(("asterive_floating", dock as usize)))
             .open(&mut open)
             .default_size([420.0, 300.0])
-            .resizable(true)
+            .resizable(!wide || !self.panels.locked)
+            .movable(!wide || !self.panels.locked)
             .constrain(true)
             .show(ctx, |ui| {
-                self.floating_toolbar(ui, dock);
+                self.floating_toolbar(ui, dock, wide);
                 self.dock_body(ui, dock);
             });
         if !open {

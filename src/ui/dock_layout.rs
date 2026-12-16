@@ -103,9 +103,16 @@ pub(crate) enum Place {
     Native,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DragSource {
+    Tab(Dock),
+    Group(Zone),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DockLayout {
     pub(crate) places: [Place; 9],
+    pub(crate) order: [Dock; 9],
     pub(crate) home: [Zone; 9],
     pub(crate) active: [Dock; 5],
     pub(crate) collapsed: [bool; 5],
@@ -116,6 +123,7 @@ impl Default for DockLayout {
     fn default() -> Self {
         Self {
             places: Dock::ALL.map(|dock| Place::Docked(dock.default_zone())),
+            order: Dock::ALL,
             home: Dock::ALL.map(Dock::default_zone),
             active: [
                 Dock::Hierarchy,
@@ -136,7 +144,7 @@ impl DockLayout {
     }
 
     pub(crate) fn group(&self, zone: Zone) -> impl Iterator<Item = Dock> + '_ {
-        Dock::ALL
+        self.order
             .into_iter()
             .filter(move |dock| self.place(*dock) == Place::Docked(zone))
     }
@@ -159,6 +167,60 @@ impl DockLayout {
         }
     }
 
+    /// Reorder a tab relative to another tab without changing any places.
+    pub(crate) fn reorder(&mut self, dock: Dock, anchor: Dock, after: bool) {
+        if dock == anchor {
+            return;
+        }
+        let mut order: Vec<_> = self
+            .order
+            .into_iter()
+            .filter(|&item| item != dock)
+            .collect();
+        let index = order.iter().position(|&item| item == anchor).unwrap();
+        order.insert(index + after as usize, dock);
+        self.order.copy_from_slice(&order);
+    }
+
+    pub(crate) fn apply_drop(
+        &mut self,
+        source: DragSource,
+        place: Place,
+        anchor: Option<(Dock, bool)>,
+    ) {
+        match source {
+            DragSource::Tab(dock) => {
+                if let Place::Docked(zone) = place {
+                    if let Some((other, after)) = anchor
+                        && self.place(other) == Place::Docked(zone)
+                    {
+                        self.reorder(dock, other, after);
+                    }
+                }
+                self.move_to(dock, place);
+            }
+            DragSource::Group(from) => {
+                if let Place::Docked(to) = place
+                    && from != to
+                {
+                    let members: Vec<_> = self.group(from).collect();
+                    let active = self.selected(from);
+                    let mut last = self.group(to).last();
+                    for dock in members {
+                        if let Some(anchor) = last {
+                            self.reorder(dock, anchor, true);
+                        }
+                        self.move_to(dock, place);
+                        last = Some(dock);
+                    }
+                    if let Some(active) = active {
+                        self.active[to as usize] = active;
+                    }
+                }
+            }
+        }
+    }
+
     pub(crate) fn open(&mut self, dock: Dock) {
         match self.place(dock) {
             Place::Hidden => self.move_to(dock, Place::Docked(self.home[dock as usize])),
@@ -172,7 +234,14 @@ impl DockLayout {
 
     pub(crate) fn encode(&self) -> String {
         use std::fmt::Write as _;
-        let mut out = String::from("version=1\n");
+        let mut out = String::from("version=2\norder=");
+        for (i, dock) in self.order.into_iter().enumerate() {
+            if i != 0 {
+                out.push(' ');
+            }
+            let _ = write!(out, "{}", dock as usize);
+        }
+        out.push('\n');
         for dock in Dock::ALL {
             let code = match self.place(dock) {
                 Place::Hidden => 0,
@@ -202,10 +271,13 @@ impl DockLayout {
             return Err("Disposition trop volumineuse".into());
         }
         let mut lines = text.lines();
-        if lines.next() != Some("version=1") {
-            return Err("Version de disposition invalide".into());
-        }
+        let version = match lines.next() {
+            Some("version=1") => 1,
+            Some("version=2") => 2,
+            _ => return Err("Version de disposition invalide".into()),
+        };
         let mut layout = Self::default();
+        let mut seen_order = false;
         let mut seen_panel = [false; 9];
         let mut seen_zone = [false; 5];
         let invalid = || "Disposition invalide ou incomplète".to_owned();
@@ -214,6 +286,19 @@ impl DockLayout {
             let (kind, values) = line.split_once('=').ok_or_else(invalid)?;
             let fields: Vec<_> = values.split_whitespace().collect();
             match kind {
+                "order" if version == 2 && fields.len() == 9 && !seen_order => {
+                    let mut seen = [false; 9];
+                    for (i, field) in fields.iter().enumerate() {
+                        let j = index(field)?;
+                        let item = *Dock::ALL.get(j).ok_or_else(invalid)?;
+                        if seen[j] {
+                            return Err(invalid());
+                        }
+                        seen[j] = true;
+                        layout.order[i] = item;
+                    }
+                    seen_order = true;
+                }
                 "panel" if fields.len() == 3 => {
                     let i = index(fields[0])?;
                     let code = index(fields[1])?;
@@ -249,7 +334,10 @@ impl DockLayout {
                 _ => return Err(invalid()),
             }
         }
-        if !seen_panel.into_iter().all(|seen| seen) || !seen_zone.into_iter().all(|seen| seen) {
+        if (version == 2 && !seen_order)
+            || !seen_panel.into_iter().all(|seen| seen)
+            || !seen_zone.into_iter().all(|seen| seen)
+        {
             return Err(invalid());
         }
         Ok(layout)
@@ -388,24 +476,31 @@ impl Plan {
         Place::Floating
     }
 
-    pub(crate) fn preview(&self, area: Rect, zone: Zone) -> Rect {
-        self.zones[zone as usize].unwrap_or_else(|| {
-            let mut r = area;
-            match zone {
-                Zone::Left => {
-                    r.max.x = r.min.x + 180.0;
-                    r.max.y = r.center().y;
-                }
-                Zone::LeftLower => {
-                    r.max.x = r.min.x + 180.0;
-                    r.min.y = r.center().y;
-                }
-                Zone::Right => r.min.x = r.max.x - 180.0,
-                Zone::Top => r.max.y = r.min.y + 100.0,
-                Zone::Bottom => r.min.y = r.max.y - 100.0,
-            }
-            r
-        })
+    /// Visible drop targets inside the scene, including empty dock zones.
+    pub(crate) fn drop_targets(&self) -> [(Zone, Rect); 5] {
+        let s = self.scene;
+        let size = Vec2::new(72.0, 27.0);
+        [
+            (
+                Zone::Left,
+                Pos2::new(s.left() + 42.0, s.top() + s.height() * 0.33),
+            ),
+            (
+                Zone::LeftLower,
+                Pos2::new(s.left() + 42.0, s.top() + s.height() * 0.67),
+            ),
+            (Zone::Right, Pos2::new(s.right() - 42.0, s.center().y)),
+            (Zone::Top, Pos2::new(s.center().x, s.top() + 22.0)),
+            (Zone::Bottom, Pos2::new(s.center().x, s.bottom() - 22.0)),
+        ]
+        .map(|(zone, center)| (zone, Rect::from_center_size(center, size).intersect(s)))
+    }
+
+    pub(crate) fn drag_target(&self, area: Rect, pos: Pos2) -> Place {
+        self.drop_targets()
+            .into_iter()
+            .find(|(_, rect)| rect.contains(pos))
+            .map_or_else(|| self.target(area, pos), |(zone, _)| Place::Docked(zone))
     }
 }
 
@@ -415,7 +510,9 @@ impl Plan {
 pub(crate) struct EditorPanels {
     pub(crate) layout: DockLayout,
     pub(crate) compact: Option<Dock>,
-    pub(crate) dragging: Option<Dock>,
+    pub(crate) dragging: Option<DragSource>,
+    pub(crate) locked: bool,
+    pub(crate) tab_rects: [Option<Rect>; 9],
     pub(crate) peek: Option<Zone>,
     pub(crate) rects: [Option<Rect>; 5],
 }
@@ -477,6 +574,12 @@ impl EditorPanels {
             }
         }
         ui.add_space(6.0);
+        if wide {
+            ui.checkbox(&mut self.locked, "Verrouiller le déplacement et le redimensionnement");
+            if self.locked {
+                self.dragging = None;
+            }
+        }
         if ui.button("Rétablir la disposition").clicked() {
             *self = Self::default();
         }
@@ -491,13 +594,28 @@ pub(crate) fn exercise_layout(count: usize) -> Result<usize, String> {
     for i in 0..count {
         let dock = Dock::ALL[i % Dock::ALL.len()];
         let zone = Zone::ALL[(i / 9 + i) % Zone::ALL.len()];
-        match i % 7 {
+        match i % 9 {
             0 => layout.move_to(dock, Place::Floating),
             1 => layout.move_to(dock, Place::Native),
             2 => layout.move_to(dock, Place::Hidden),
             3 => layout.open(dock),
             4 => layout.collapsed[zone as usize] = !layout.collapsed[zone as usize],
+            5 => layout.apply_drop(
+                DragSource::Tab(dock),
+                Place::Docked(zone),
+                layout.selected(zone).map(|anchor| (anchor, i % 2 == 0)),
+            ),
+            6 => layout.apply_drop(
+                DragSource::Group(zone),
+                Place::Docked(Zone::ALL[(zone as usize + 1) % Zone::ALL.len()]),
+                None,
+            ),
             _ => layout.move_to(dock, Place::Docked(zone)),
+        }
+        for item in Dock::ALL {
+            if layout.order.iter().filter(|&&d| d == item).count() != 1 {
+                return Err(format!("Ordre des onglets invalide à la transition {i}"));
+            }
         }
         let occurrences = Zone::ALL
             .into_iter()
@@ -542,6 +660,51 @@ mod tests {
         }
         assert!(DockLayout::decode(&encoded.replace("330", "NaN")).is_err());
         assert!(DockLayout::decode(&(encoded + "panel=0 0 0\n")).is_err());
+    }
+
+    #[test]
+    fn reorder_and_group_drop_preserve_order_active_and_legacy_layout() {
+        let mut layout = DockLayout::default();
+        let legacy = layout
+            .encode()
+            .replace("version=2\norder=0 1 2 3 4 5 6 7 8\n", "version=1\n");
+        assert_eq!(DockLayout::decode(&legacy), Ok(layout.clone()));
+        layout.apply_drop(
+            DragSource::Tab(Dock::Layers),
+            Place::Docked(Zone::Left),
+            Some((Dock::Hierarchy, false)),
+        );
+        assert_eq!(
+            layout.group(Zone::Left).collect::<Vec<_>>(),
+            vec![Dock::Layers, Dock::Hierarchy]
+        );
+        layout.apply_drop(DragSource::Group(Zone::Left), Place::Floating, None);
+        assert_eq!(layout.selected(Zone::Left), Some(Dock::Layers));
+        layout.apply_drop(
+            DragSource::Group(Zone::Left),
+            Place::Docked(Zone::Right),
+            None,
+        );
+        assert_eq!(
+            layout.group(Zone::Right).collect::<Vec<_>>(),
+            vec![Dock::Properties, Dock::Engine, Dock::Layers, Dock::Hierarchy]
+        );
+        assert_eq!(layout.selected(Zone::Right), Some(Dock::Layers));
+        assert_eq!(layout.selected(Zone::Left), None);
+        let encoded = layout.encode();
+        assert_eq!(DockLayout::decode(&encoded), Ok(layout));
+        let bad = encoded
+            .lines()
+            .map(|line| {
+                if line.starts_with("order=") {
+                    "order=0 0 2 3 4 5 6 7 8"
+                } else {
+                    line
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(DockLayout::decode(&bad).is_err());
     }
 
     #[test]
@@ -593,6 +756,10 @@ mod tests {
             Place::Docked(Zone::LeftLower)
         );
         assert_eq!(p.target(area, p.scene.center()), Place::Floating);
+        for (zone, rect) in p.drop_targets() {
+            assert!(p.scene.contains_rect(rect));
+            assert_eq!(p.drag_target(area, rect.center()), Place::Docked(zone));
+        }
         layout.move_to(Dock::Engine, Place::Docked(Zone::Top));
         layout.sizes = [1200.0; 5];
         let p = layout.plan(area);

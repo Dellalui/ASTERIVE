@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## Non publié — glisser-déposer des outils
+
+- Ordre des onglets modifiable et sauvegardé (lecture des dispositions v1 conservée), déplacement de groupes par poignée, cibles bleues et aperçu de dépôt, ré-ancrage des fenêtres flottantes internes.
+- Verrouillage des gestes de déplacement et redimensionnement ; stress et tests de non-régression adaptés.
+
 ## Non publié — blocage Windows Code Integrity
 
 - `DEBLOQUER.cmd` : assistant Smart App Control distinct, informations en lecture seule et ouverture de Sécurité Windows sur confirmation, sans changement automatique de politique.

@@ -995,6 +995,56 @@ mod tests {
     }
 
     #[test]
+    fn actual_drag_reorders_tabs_and_moves_entire_group() {
+        use ui::dock_layout::{Dock, Place, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let layers = shell.panels.tab_rects[Dock::Layers as usize].unwrap();
+        let hierarchy = shell.panels.tab_rects[Dock::Hierarchy as usize].unwrap();
+        let end = Pos2::new(hierarchy.left() + 4.0, hierarchy.center().y);
+        let output = drag_tab(&ctx, &mut shell, layers.center(), end);
+        assert_eq!(
+            shell.panels.layout.group(Zone::Left).collect::<Vec<_>>(),
+            vec![Dock::Layers, Dock::Hierarchy]
+        );
+        let left = shell.panels.rects[Zone::Left as usize].unwrap();
+        let right = shell.panels.rects[Zone::Right as usize].unwrap();
+        let grip = header_menu_target(&output, left, "::");
+        let _ = drag_tab(&ctx, &mut shell, grip, right.center());
+        assert_eq!(
+            shell.panels.layout.place(Dock::Layers),
+            Place::Docked(Zone::Right)
+        );
+        assert_eq!(
+            shell.panels.layout.place(Dock::Hierarchy),
+            Place::Docked(Zone::Right)
+        );
+        assert_eq!(shell.panels.layout.selected(Zone::Left), None);
+        assert_eq!(
+            shell.panels.layout.selected(Zone::Right),
+            Some(Dock::Layers)
+        );
+    }
+
+    #[test]
+    fn locked_docking_does_not_move_tabs() {
+        use ui::dock_layout::{Dock, Zone};
+        let ctx = egui::Context::default();
+        let mut shell = Shell::new(PathBuf::from("unused-test.ui"), "headless".into(), true);
+        shell.panels.locked = true;
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let _ = menu_frame(&ctx, &mut shell, Vec::new());
+        let before = shell.panels.layout.clone();
+        let start = shell.panels.tab_rects[Dock::Files as usize].unwrap().center();
+        let end = shell.panels.rects[Zone::Right as usize].unwrap().center();
+        let _ = drag_tab(&ctx, &mut shell, start, end);
+        assert_eq!(shell.panels.layout, before);
+        assert_eq!(shell.panels.dragging, None);
+    }
+
+    #[test]
     fn collapsed_group_opens_temporarily_and_closes_outside() {
         use ui::dock_layout::{Dock, Zone};
         let ctx = egui::Context::default();
