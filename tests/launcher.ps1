@@ -27,7 +27,7 @@ public class Stub {
     for ($i = 0; $i -lt 100 -and !(Test-Path runs.txt); $i++) { Start-Sleep -Milliseconds 100 }
     if (!(Test-Path runs.txt)) { throw 'Launcher did not reach Cargo' }
     cmd.exe /d /c LANCER.cmd
-    if ($LASTEXITCODE -ne 2) { throw 'Concurrent invocation not rejected' }
+    if ($LASTEXITCODE -ne 2) { throw "Expected busy status 2, got $LASTEXITCODE" }
     New-Item done -ItemType File | Out-Null
     if (!$first.WaitForExit(10000) -or $first.ExitCode -ne 0) { throw 'First launch failed' }
     if (@(Get-Content runs.txt).Count -ne 1) { throw 'Repeated launch' }

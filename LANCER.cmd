@@ -5,12 +5,13 @@ set "ENTERED="
 rem Handle 9 stays open until the whole launch returns. A stale file is harmless.
 (
     call :launch 9>>"%~dp0asterive-settings.launch.lock"
-    if not defined ENTERED (
-        echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
-        exit /b 2
-    )
+    if not defined ENTERED goto :busy
     exit /b
 )
+
+:busy
+echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
+exit /b 2
 
 :launch
 set "ENTERED=1"
