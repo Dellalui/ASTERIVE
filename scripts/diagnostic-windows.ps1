@@ -55,6 +55,9 @@ if (@($matchesFound | Where-Object Id -eq 3077).Count -gt 0) {
     Write-Host 'Blocage de signature Code Integrity detecte (3033) ; politique exacte a confirmer.'
 }
 $matchesFound | Select-Object -First 8 TimeCreated, Id, Message | Format-List | Out-Host
+if (@($matchesFound | Where-Object { $_.Id -eq 3077 -and $_.Message -match '0283ac0f-fff1-49ae-ada1-8a933130cad6' }).Count -gt 0) {
+    Write-Host 'Smart App Control (VerifiedAndReputableDesktop) identifie. Utiliser DEBLOQUER.cmd.'
+}
 Write-Host 'Reinstaller Cargo ne resout pas ce blocage.'
 Write-Host 'Aucune politique de securite ne sera modifiee.'
 Write-Host 'Politiques actives (CiTool -lp, lecture seule) :'

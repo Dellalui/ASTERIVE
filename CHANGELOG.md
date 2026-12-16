@@ -2,6 +2,8 @@
 
 ## Non publié — blocage Windows Code Integrity
 
+- `DEBLOQUER.cmd` : assistant Smart App Control distinct, informations en lecture seule et ouverture de Sécurité Windows sur confirmation, sans changement automatique de politique.
+
 - Diagnostic ciblé des événements 3033/3077 après échec Cargo, affichage de la politique via CiTool en lecture seule et conservation du code de retour initial.
 - Tests de filtrage des événements et CI Windows dédiée ; aucune désactivation des protections.
 

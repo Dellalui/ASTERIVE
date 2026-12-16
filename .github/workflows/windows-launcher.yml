@@ -4,12 +4,14 @@ on:
     branches: [main]
     paths:
       - 'LANCER.cmd'
+      - 'DEBLOQUER.cmd'
       - 'scripts/diagnostic-windows.ps1'
       - 'tests/diagnostic-windows.ps1'
       - '.github/workflows/windows-launcher.yml'
   pull_request:
     paths:
       - 'LANCER.cmd'
+      - 'DEBLOQUER.cmd'
       - 'scripts/diagnostic-windows.ps1'
       - 'tests/diagnostic-windows.ps1'
       - '.github/workflows/windows-launcher.yml'
@@ -24,3 +26,11 @@ jobs:
       - name: Test Code Integrity event selection
         shell: powershell
         run: .\tests\diagnostic-windows.ps1
+      - name: Test unblock assistant arguments
+        shell: powershell
+        run: |
+          cmd.exe /d /c "DEBLOQUER.cmd --help"
+          if ($LASTEXITCODE -ne 0) { throw 'Help failed' }
+          cmd.exe /d /c "DEBLOQUER.cmd --invalid"
+          if ($LASTEXITCODE -ne 2) { throw 'Invalid argument not rejected' }
+          exit 0
