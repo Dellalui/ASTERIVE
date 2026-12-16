@@ -143,3 +143,5 @@ Sur Windows et Linux, essayer les gestes du README, la perte de focus, un glisse
 ## Démarrage Windows
 
 `tests/launcher.ps1` utilise des substituts Git et Cargo dans un répertoire temporaire, maintient un premier lancement actif, exige le refus du second, vérifie le journal puis le redémarrage. Le test Rust Windows vérifie le partage exclusif et la libération du fichier. La cause exacte des consoles signalées sur le poste utilisateur reste à confirmer.
+
+Le test Windows remplace aussi LANCER.cmd par un script plus court pendant le pull simulé. Il exige une seule exécution de Cargo, aucun passage dans le fichier remplacé et la suppression de la copie temporaire.

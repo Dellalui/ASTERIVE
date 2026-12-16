@@ -1,26 +1,42 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+rem Chain (without CALL) into a private copy before any Git operation.
+rem cmd.exe otherwise resumes at a byte offset in the file replaced by pull.
+if /i "%~nx0"=="run.cmd" if /i "%~f0"=="%ASTERIVE_ACTIVE_BATCH%" goto :snapshot
+set "ROOT=%~dp0"
+set "WORK=%~dp0asterive-settings.launch-%RANDOM%-%RANDOM%"
+mkdir "%WORK%" || exit /b 1
+set "ASTERIVE_ACTIVE_BATCH=%WORK%\run.cmd"
+copy /b "%~f0" "%ASTERIVE_ACTIVE_BATCH%" >nul || exit /b 1
+"%ASTERIVE_ACTIVE_BATCH%"
+exit /b 1
+
+:snapshot
 title ASTERIVE - Diagnostic et lancement
 set "ENTERED="
 rem Handle 9 stays open until the whole launch returns. A stale file is harmless.
 (
-    call :launch 9>>"%~dp0asterive-settings.launch.lock"
+    call :launch 9>>"%ROOT%asterive-settings.launch.lock"
     if not defined ENTERED goto :busy
     goto :finished
 )
 
 :finished
-exit /b %errorlevel%
+set "RESULT=%errorlevel%"
+goto :cleanup
 
 :busy
 echo ASTERIVE deja en cours ou dossier inaccessible. Aucun lancement.
-exit /b 2
+set "RESULT=2"
+
+:cleanup
+del /q "%~f0" & rd "%WORK%" & exit /b %RESULT%
 
 :launch
 set "ENTERED=1"
 set "STEP=Acces au dossier du projet"
-echo [1/8] Dossier : "%~dp0"
-cd /d "%~dp0"
+echo [1/8] Dossier : "%ROOT%"
+cd /d "%ROOT%"
 if errorlevel 1 goto :error
 set "STEP=Verification de Git"
 echo [2/8] Recherche de Git...
@@ -64,7 +80,7 @@ git.exe status --short --branch
 if errorlevel 1 goto :error
 set "STEP=Selection de main"
 echo [5/8] Selection de main...
-rem Parse the entire update and launch before Git can replace this batch file.
+rem Git can now replace the original launcher without changing this script.
 (
     git.exe switch main
     if errorlevel 1 goto :error
@@ -93,7 +109,7 @@ set "RC=%ERRORLEVEL%"
 echo.
 type "asterive-launch.log"
 echo [Diagnostic] Recherche de blocages Windows Code Integrity...
-powershell.exe -NoProfile -File "%~dp0scripts\diagnostic-windows.ps1"
+powershell.exe -NoProfile -File "%ROOT%scripts\diagnostic-windows.ps1"
 if errorlevel 1 echo Diagnostic automatique indisponible. Consultez le journal CodeIntegrity/Operational.
 goto :report_error
 

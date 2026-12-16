@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## Non publié — mise à jour du lanceur
+
+- Exécution depuis une copie temporaire pour éviter une reprise en milieu de commande si Git remplace LANCER.cmd pendant le lancement.
+
 ## Non publié — démarrage Windows
 
 - Protection contre les lancements concurrents du script et du moteur, compilation limitée à deux tâches et journal local de lancement.
